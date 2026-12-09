@@ -1,4 +1,4 @@
-"""Phase 2 orchestration: extract evidence without applying coverage rules."""
+"""Extract claim evidence and optionally enrich it with policy checks."""
 
 from pathlib import Path
 
@@ -6,10 +6,14 @@ from .evidence import Issue, build_store
 from .extractors import estimate, form
 from .extractors.image import ImageExtractor
 from .intake import load_claim
+from .policy import assess_policy
 
 
 def run_extraction(source: Path, claim_id: str | None, *, schema_path: Path,
-                   images: ImageExtractor) -> dict:
+                   images: ImageExtractor, policies_path: Path | None = None,
+                   contract_path: Path | None = None) -> dict:
+    if (policies_path is None) != (contract_path is None):
+        raise ValueError("policy records and a contract must be provided together")
     claim = load_claim(source, claim_id)
     entries = form.extract(claim)
     issues = []
@@ -42,4 +46,8 @@ def run_extraction(source: Path, claim_id: str | None, *, schema_path: Path,
     for kind, label in (("pdf", "repair estimate"), ("image", "damage image")):
         if not any(attachment.kind == kind for attachment in claim.attachments):
             issues.append(Issue("invalid_input", label, "no attachment supplied"))
+    if policies_path is not None and contract_path is not None:
+        facts, policy_issues = assess_policy(entries, policies_path, contract_path, source_root=source.parent)
+        entries.extend(facts)
+        issues.extend(policy_issues)
     return build_store(claim.claim_id, entries, issues, schema_path)

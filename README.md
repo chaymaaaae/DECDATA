@@ -6,7 +6,7 @@ Ce depot est le kit de depart des equipes. Il contient le sujet, le perimetre re
 
 ## Demarrage rapide
 
-### Extraction locale (phase 2)
+### Extraction et controle du contrat (phases 2 et 3)
 
 Depuis la racine du depot, avec Python 3.12 recommande :
 
@@ -19,8 +19,12 @@ python -m pytest
 ```
 
 La commande produit un EvidenceStore valide avec les observations du formulaire,
-du devis et de l'illustration SVG. L'observation SVG est une annotation connue,
-pas une prediction. Le score de fraude n'est pas encore calcule.
+du devis et de l'illustration SVG, les faits de la police et les clauses citees.
+Chaque controle de clause dans `attributes.checks` fournit un statut (`met`,
+`not_met` ou `unknown`) et les identifiants des preuves utilisees. Les regles
+correspondent au contrat synthetique fourni. Utiliser `--extract-only` pour
+executer uniquement les extracteurs. L'observation SVG est une annotation connue,
+pas une prediction. La decision finale et le score de fraude ne sont pas encore calcules.
 
 Pour preparer VehiDE et entrainer un detecteur local :
 
