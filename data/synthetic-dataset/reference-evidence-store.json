@@ -1,0 +1,134 @@
+{
+  "claim_id": "CLM-SYN-001",
+  "domain": "auto",
+  "evidences": [
+    {
+      "evidence_id": "ev-form-policy-id",
+      "source_type": "form",
+      "source_ref": "claims.json#/0/policy_id",
+      "claim": "The claimant references policy POL-SYN-AUTO-001.",
+      "confidence": 1.0,
+      "attributes": { "policy_id": "POL-SYN-AUTO-001" }
+    },
+    {
+      "evidence_id": "ev-form-incident-date",
+      "source_type": "form",
+      "source_ref": "claims.json#/0/incident/date",
+      "claim": "The claimant reports an incident date of 2026-11-17.",
+      "confidence": 1.0,
+      "attributes": { "incident_date": "2026-11-17" }
+    },
+    {
+      "evidence_id": "ev-form-incident-type",
+      "source_type": "form",
+      "source_ref": "claims.json#/0/incident/type",
+      "claim": "The claimant classifies the event as a collision.",
+      "confidence": 1.0,
+      "attributes": { "incident_type": "collision" }
+    },
+    {
+      "evidence_id": "ev-form-incident-description",
+      "source_type": "form",
+      "source_ref": "claims.json#/0/incident/description",
+      "claim": "The claimant describes a lateral impact while parking.",
+      "confidence": 1.0,
+      "attributes": { "description": "Lateral impact while parking." }
+    },
+    {
+      "evidence_id": "ev-form-declared-amount",
+      "source_type": "form",
+      "source_ref": "claims.json#/0/estimated_amount_eur",
+      "claim": "The claimant reports an estimated repair amount of 1850 EUR.",
+      "confidence": 1.0,
+      "attributes": { "declared_amount_eur": 1850 }
+    },
+    {
+      "evidence_id": "ev-pdf-estimate-reference",
+      "source_type": "pdf",
+      "source_ref": "../sample-claim/repair-estimate.txt#L2",
+      "claim": "The repair estimate reference is DEV-001.",
+      "confidence": 1.0,
+      "attributes": { "estimate_reference": "DEV-001" }
+    },
+    {
+      "evidence_id": "ev-pdf-estimate-date",
+      "source_type": "pdf",
+      "source_ref": "../sample-claim/repair-estimate.txt#L6",
+      "claim": "The repair estimate is dated 2026-11-18.",
+      "confidence": 1.0,
+      "attributes": { "estimate_date": "2026-11-18" }
+    },
+    {
+      "evidence_id": "ev-pdf-estimate-zones",
+      "source_type": "pdf",
+      "source_ref": "../sample-claim/repair-estimate.txt#L4",
+      "claim": "The estimate lists the front-left fender and front-left door as repair zones.",
+      "confidence": 1.0,
+      "attributes": { "zones": ["front_left_fender", "front_left_door"] }
+    },
+    {
+      "evidence_id": "ev-pdf-estimate-amount",
+      "source_type": "pdf",
+      "source_ref": "../sample-claim/repair-estimate.txt#L5",
+      "claim": "The repair estimate totals 1850 EUR including tax.",
+      "confidence": 1.0,
+      "attributes": { "amount_eur": 1850, "tax_included": true }
+    },
+    {
+      "evidence_id": "ev-image-left-side-damage",
+      "source_type": "image",
+      "source_ref": "../sample-claim/damage-left-side.svg#L12",
+      "claim": "The synthetic illustration marks the front-left door as damaged.",
+      "confidence": 1.0,
+      "attributes": {
+        "image_id": "damage-left-side.svg",
+        "zone": "front_left_door",
+        "bbox_xyxy": [465, 280, 620, 395],
+        "severity": "unknown",
+        "observation_method": "synthetic_fixture_annotation"
+      }
+    },
+    {
+      "evidence_id": "ev-policy-coverage",
+      "source_type": "contract",
+      "source_ref": "policies.json#/0/coverage",
+      "claim": "Policy POL-SYN-AUTO-001 lists collision damage, theft, and glass coverage.",
+      "confidence": 1.0,
+      "attributes": { "policy_id": "POL-SYN-AUTO-001", "coverage": ["collision_damage", "theft", "glass"] }
+    },
+    {
+      "evidence_id": "ev-policy-effective-dates",
+      "source_type": "contract",
+      "source_ref": "policies.json#/0",
+      "claim": "Policy POL-SYN-AUTO-001 has effective dates from 2026-01-01 to 2026-12-31.",
+      "confidence": 1.0,
+      "attributes": { "policy_id": "POL-SYN-AUTO-001", "effective_from": "2026-01-01", "effective_to": "2026-12-31" }
+    },
+    {
+      "evidence_id": "ev-policy-deductible",
+      "source_type": "contract",
+      "source_ref": "policies.json#/0/deductible_eur",
+      "claim": "Policy POL-SYN-AUTO-001 specifies a deductible of 300 EUR.",
+      "confidence": 1.0,
+      "attributes": { "policy_id": "POL-SYN-AUTO-001", "deductible_eur": 300 }
+    },
+    {
+      "evidence_id": "ev-contract-c-01",
+      "source_type": "contract",
+      "source_ref": "contracts/auto-policy-synthetic.md#C-01",
+      "claim": "Collision damage is covered when the incident occurs between the policy effective dates and the reported damage is consistent with the declared event.",
+      "confidence": 1.0,
+      "attributes": { "clause_id": "C-01" }
+    },
+    {
+      "evidence_id": "ev-contract-c-05",
+      "source_type": "contract",
+      "source_ref": "contracts/auto-policy-synthetic.md#C-05",
+      "claim": "When a covered claim is accepted, the deductible stated in the policy is subtracted from the eligible repair amount.",
+      "confidence": 1.0,
+      "attributes": { "clause_id": "C-05" }
+    }
+  ],
+  "fraud": { "score": 0.0, "signals": [] },
+  "consistency": { "status": "consistent", "issues": [] }
+}
