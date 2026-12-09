@@ -6,6 +6,11 @@ __pycache__/
 .next/
 node_modules/
 data/raw/
+data/vehide/*
+!data/vehide/README.md
+.DS_Store
+.venv/
+*.egg-info/
 *.log
 participants-github.csv
 invite-results-*.csv

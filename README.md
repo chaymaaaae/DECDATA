@@ -6,6 +6,36 @@ Ce depot est le kit de depart des equipes. Il contient le sujet, le perimetre re
 
 ## Demarrage rapide
 
+### Extraction locale (phase 2)
+
+Depuis la racine du depot, avec Python 3.12 recommande :
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev]'
+vericlaim --claim-id CLM-SYN-001
+python -m pytest
+```
+
+La commande produit un EvidenceStore valide avec les observations du formulaire,
+du devis et de l'illustration SVG. L'observation SVG est une annotation connue,
+pas une prediction. Le score de fraude n'est pas encore calcule.
+
+Pour preparer VehiDE et entrainer un detecteur local :
+
+```sh
+python -m pip install -e '.[vision]'
+python scripts/train_vision.py --device mps
+vericlaim --source path/to/claim.json --weights data/raw/vehide-yolo/detector/weights/best.pt
+```
+
+Utiliser `--device 0` pour CUDA ou `--device cpu` sans GPU. Ajouter
+`--prepare-only` pour convertir les annotations sans entrainer (choisir un
+nouveau `--output` pour le prochain lancement). Le sous-ensemble de `validation/`
+est reserve au test final; le script preleve l'ensemble de mise au point dans
+`image/`. Le JSON de sinistre doit referencer une vraie photo pour utiliser le modele.
+
 1. Lire [BRIEF.md](BRIEF.md), puis choisir un niveau d'ambition.
 2. Prendre connaissance du contrat [contracts/evidence-store.schema.json](contracts/evidence-store.schema.json).
 3. Executer la chaine sur [data/sample-claim](data/sample-claim/).

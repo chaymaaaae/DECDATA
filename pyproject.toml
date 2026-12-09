@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vericlaim"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["jsonschema>=4.21", "pypdf>=5", "Pillow>=10"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+vision = ["ultralytics>=8.3"]
+
+[project.scripts]
+vericlaim = "vericlaim.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
