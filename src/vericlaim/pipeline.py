@@ -1,5 +1,6 @@
 """Extract claim evidence and optionally enrich it with policy checks."""
 
+from dataclasses import replace
 from pathlib import Path
 
 from . import consistency, fraud
@@ -25,14 +26,14 @@ def run_extraction(source: Path, claim_id: str | None, *, schema_path: Path,
     for attachment in claim.attachments:
         ref = attachment.source_ref or f"attachment {attachment.index}"
         if attachment.kind == "unsupported":
-            issues.append(Issue("invalid_input", ref, "unsupported or invalid attachment"))
+            issues.append(Issue("invalid_input", ref, "unsupported or invalid attachment", "attachment"))
             continue
         key = attachment.path.resolve()
         if key in seen:
             continue
         seen.add(key)
         if not attachment.path.is_file():
-            issues.append(Issue("invalid_input", ref, "attachment is missing or not a file"))
+            issues.append(Issue("invalid_input", ref, "attachment is missing or not a file", attachment.kind))
             continue
         if attachment.kind == "pdf":
             document_count += 1
@@ -45,10 +46,10 @@ def run_extraction(source: Path, claim_id: str | None, *, schema_path: Path,
                 entry["evidence_id"] += f"-attachment-{attachment.index}"
             entries.append(entry)
             known_ids.add(entry["evidence_id"])
-        issues.extend(errors)
+        issues.extend(replace(issue, kind=attachment.kind) for issue in errors)
     for kind, label in (("pdf", "repair estimate"), ("image", "damage image")):
         if not any(attachment.kind == kind for attachment in claim.attachments):
-            issues.append(Issue("invalid_input", label, "no attachment supplied"))
+            issues.append(Issue("invalid_input", label, "no attachment supplied", kind))
     if policies_path is not None and contract_path is not None:
         findings = consistency.audit(entries)
         ids = tuple(dict.fromkeys(key for finding in findings for key in finding.evidence_ids))

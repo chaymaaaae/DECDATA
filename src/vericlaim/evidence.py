@@ -1,7 +1,7 @@
 """Build evidence against the repository's JSON Schema."""
 
 import json
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
@@ -17,6 +17,7 @@ class Issue:
     code: str
     source: str
     detail: str
+    kind: str = ""
 
 
 def build_store(claim_id: str, entries: list[dict], issues: list[Issue], schema_path: Path,
@@ -32,6 +33,7 @@ def build_store(claim_id: str, entries: list[dict], issues: list[Issue], schema_
         "fraud": fraud if fraud is not None else {"score": 0.0, "signals": []},
         "consistency": {
             "status": "inconsistent" if findings else "ambiguous" if issues else "consistent",
+            "issue_details": [asdict(issue) for issue in issues],
             "issues": [f"{issue.code}: {issue.source}: {issue.detail}" for issue in issues] + [
                 f"{f['code']}: {f['explanation']} ({', '.join(f['evidence_ids'])})" for f in findings
             ],

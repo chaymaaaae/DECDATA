@@ -1,6 +1,9 @@
 import json
 from pathlib import Path
 
+import pytest
+
+from vericlaim.cli import main
 from vericlaim.extractors.image import ImageExtractor
 from vericlaim.pipeline import run_extraction
 
@@ -40,3 +43,65 @@ def test_missing_estimate_preserves_form_and_image():
     assert {entry["source_type"] for entry in result["evidences"]} == {"form", "image"}
     assert result["consistency"]["status"] == "ambiguous"
     assert result["consistency"]["issues"] == ["invalid_input: repair estimate: no attachment supplied"]
+
+
+@pytest.mark.parametrize("problem, code", [
+    ("removed", "invalid_input"),
+    ("unreadable", "low_quality"),
+    ("partial", "extraction_failed"),
+])
+def test_degraded_estimate_returns_actionable_review(tmp_path, capsys, problem, code):
+    estimate = tmp_path / "estimate.txt"
+    if problem == "unreadable":
+        estimate.write_bytes(b"\xff\xfe")
+    elif problem == "partial":
+        original = (FIXTURES / "repair-estimate.txt").read_text()
+        estimate.write_text(original.split("Date du devis:")[0])
+    args = degraded_claim(tmp_path, FIXTURES / "damage-left-side.svg", estimate)
+    main(args)
+    store = json.loads(capsys.readouterr().out)
+    entries = {entry["evidence_id"] for entry in store["evidences"]}
+    assert {"ev-form-incident-date", "ev-image-left-side-damage"} <= entries
+    if problem == "partial":
+        assert "ev-pdf-estimate-amount" in entries
+        assert "ev-pdf-estimate-date" not in entries
+
+    main([*args, "--decision"])
+    result = json.loads(capsys.readouterr().out)
+    assert (result["decision"], result["route"], result["fraud_score"]) == ("undetermined", "human_review", 0)
+    assert result["eligible_amount_eur"] is None
+    assert any(issue["source"] == "estimate.txt" and issue["code"] == code for issue in result["issues"])
+    assert any("Provide a readable, complete repair estimate" in step for step in result["next_steps"])
+    assert result["citations"] and set(result["citations"]) <= entries
+
+
+def test_corrupt_photo_does_not_block_supported_coverage(tmp_path, capsys):
+    photo = tmp_path / "photo.jpg"
+    photo.write_bytes(b"not a JPEG")
+    args = degraded_claim(tmp_path, photo, FIXTURES / "repair-estimate.txt")
+    main([*args, "--decision"])
+    result = json.loads(capsys.readouterr().out)
+    assert (result["decision"], result["route"], result["eligible_amount_eur"]) == ("covered", "automatic", 1550)
+    assert result["issues"] == [{"code": "low_quality", "source": "photo.jpg", "detail": "cannot decode photo", "kind": "image"}]
+    assert result["next_steps"] == []
+
+
+def test_changed_estimate_date_triggers_cited_fraud_review(tmp_path, capsys):
+    estimate = tmp_path / "estimate.txt"
+    estimate.write_text((FIXTURES / "repair-estimate.txt").read_text().replace("2026-11-18", "2026-11-16"))
+    args = degraded_claim(tmp_path, FIXTURES / "damage-left-side.svg", estimate)
+    main([*args, "--decision"])
+    result = json.loads(capsys.readouterr().out)
+    assert (result["decision"], result["route"], result["fraud_score"]) == ("undetermined", "fraud_review", 0.4)
+    assert {"ev-form-incident-date", "ev-pdf-estimate-date", "ev-contract-c-04"} <= set(result["citations"])
+    assert result["next_steps"]
+
+
+def degraded_claim(tmp_path, photo, estimate):
+    claim = json.loads((BATCH / "claims.json").read_text())[0]
+    claim["attachments"] = [path.name if path.parent == tmp_path else str(path) for path in (photo, estimate)]
+    source = tmp_path / "claim.json"
+    source.write_text(json.dumps(claim))
+    return ["--source", str(source), "--schema", str(ROOT / "contracts/evidence-store.schema.json"),
+            "--fixtures", str(FIXTURES), "--policies", str(BATCH / "policies.json"),
+            "--contract", str(BATCH / "contracts/auto-policy-synthetic.md")]

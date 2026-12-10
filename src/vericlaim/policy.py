@@ -47,7 +47,7 @@ def assess_policy(entries: list[dict], policies_path: Path, contract_path: Path,
                    if isinstance(row, dict) and row.get("policy_id") == policy_id]
         if len(matches) != 1:
             reason = "not found" if not matches else "not unique"
-            issues.append(Issue("needs_human_review", policy_ref, f"policy {policy_id!r} {reason}"))
+            issues.append(Issue("needs_human_review", policy_ref, f"policy {policy_id!r} {reason}", "policy"))
         else:
             i, row = matches[0]
             coverage = row.get("coverage")
@@ -71,19 +71,19 @@ def assess_policy(entries: list[dict], policies_path: Path, contract_path: Path,
                                   f"Policy {policy_id} specifies a deductible of {deductible} EUR.",
                                   {"policy_id": policy_id, "deductible_eur": deductible}))
             if len(facts) != 3:
-                issues.append(Issue("extraction_failed", policy_ref, "policy record has missing or invalid fields"))
+                issues.append(Issue("extraction_failed", policy_ref, "policy record has missing or invalid fields", "policy"))
     except (OSError, ValueError) as exc:
-        issues.append(Issue("extraction_failed", policy_ref, f"cannot read policy records: {exc}"))
+        issues.append(Issue("extraction_failed", policy_ref, f"cannot read policy records: {exc}", "policy"))
 
     by_id.update({entry["evidence_id"]: entry for entry in facts})
     try:
         clauses = _clauses(contract_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        return facts, issues + [Issue("extraction_failed", contract_ref, f"cannot read contract clauses: {exc}")]
+        return facts, issues + [Issue("extraction_failed", contract_ref, f"cannot read contract clauses: {exc}", "contract")]
 
     def add_clause(clause_id, checks):
         if not clauses.get(clause_id):
-            issues.append(Issue("extraction_failed", contract_ref, f"clause {clause_id} missing or empty"))
+            issues.append(Issue("extraction_failed", contract_ref, f"clause {clause_id} missing or empty", "contract"))
             return
         facts.append(item(f"ev-contract-{clause_id.lower()}", "contract", f"{contract_ref}#{clause_id}",
                           clauses[clause_id], {"clause_id": clause_id, "checks": checks}))

@@ -19,6 +19,12 @@ vericlaim --claim-id CLM-SYN-001 --decision
 python -m pytest
 ```
 
+Pour la demo d'un dossier sans devis : `vericlaim --claim-id CLM-SYN-002 --decision`.
+Le JSON affiche `issues` (source, type d'erreur, detail) et `next_steps` (actions
+de revue). Un devis illisible ou partiel bloque l'acceptation automatique;
+une photo illisible reste visible dans `issues` mais ne bloque pas a elle seule
+une decision etayee par les autres preuves.
+
 La commande produit un EvidenceStore valide avec les observations du formulaire,
 du devis et de l'illustration SVG, les faits de la police et les clauses citees.
 Chaque controle de clause dans `attributes.checks` fournit un statut (`met`,
