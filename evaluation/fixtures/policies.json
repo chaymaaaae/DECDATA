@@ -1,0 +1,4 @@
+[
+  {"policy_id":"EVAL-ACTIVE","effective_from":"2026-11-16","effective_to":"2027-11-15","coverage":["collision_damage"],"deductible_eur":450},
+  {"policy_id":"EVAL-EXPIRED","effective_from":"2025-11-16","effective_to":"2026-11-15","coverage":["collision_damage"],"deductible_eur":450}
+]

@@ -1,0 +1,297 @@
+{
+  "development": {
+    "cases": 4,
+    "published": 4,
+    "failures": {},
+    "issues_by_kind_and_code": {
+      "pdf:invalid_input": 1,
+      "assessment:needs_human_review": 3,
+      "image:invalid_input": 1
+    },
+    "coverage_correct": 4,
+    "routing_correct": 4,
+    "required_clauses_correct": 4,
+    "review_rate": 0.5,
+    "routing_precision": {
+      "automatic": 1.0,
+      "human_review": 1.0,
+      "fraud_review": 1.0
+    },
+    "published_citations_passed_rule_validator": 4,
+    "reference_extraction": {
+      "claim_id": "CLM-SYN-001",
+      "reference_fields": 15,
+      "exact_matches": 15
+    },
+    "fraud_review": {
+      "threshold": 0.6,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "tn": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "latency_ms": {
+      "mean": 1.279,
+      "p95_nearest_rank": 1.906
+    },
+    "rows": [
+      {
+        "claim_id": "CLM-SYN-001",
+        "expected_route": "automatic",
+        "decision": "covered",
+        "route": "automatic",
+        "fraud_score": 0,
+        "coverage_match": true,
+        "routing_match": true,
+        "risk_match": true,
+        "required_clauses_present": true,
+        "amount_match": true,
+        "issues": []
+      },
+      {
+        "claim_id": "CLM-SYN-002",
+        "expected_route": "human_review",
+        "decision": "undetermined",
+        "route": "human_review",
+        "fraud_score": 0,
+        "coverage_match": true,
+        "routing_match": true,
+        "risk_match": true,
+        "required_clauses_present": true,
+        "amount_match": true,
+        "issues": [
+          {
+            "code": "invalid_input",
+            "source": "repair estimate",
+            "detail": "no attachment supplied",
+            "kind": "pdf"
+          },
+          {
+            "code": "needs_human_review",
+            "source": "contracts/auto-policy-synthetic.md",
+            "detail": "damage consistency with the incident is unverified",
+            "kind": ""
+          },
+          {
+            "code": "needs_human_review",
+            "source": "contracts/auto-policy-synthetic.md",
+            "detail": "incident description or usable repair amount is missing",
+            "kind": ""
+          }
+        ]
+      },
+      {
+        "claim_id": "CLM-SYN-003",
+        "expected_route": "fraud_review",
+        "decision": "undetermined",
+        "route": "fraud_review",
+        "fraud_score": 0.75,
+        "coverage_match": true,
+        "routing_match": true,
+        "risk_match": true,
+        "required_clauses_present": true,
+        "amount_match": true,
+        "issues": [
+          {
+            "code": "needs_human_review",
+            "source": "contracts/auto-policy-synthetic.md",
+            "detail": "damage consistency with the incident is unverified",
+            "kind": ""
+          }
+        ]
+      },
+      {
+        "claim_id": "CLM-SYN-004",
+        "expected_route": "automatic",
+        "decision": "not_covered",
+        "route": "automatic",
+        "fraud_score": 0,
+        "coverage_match": true,
+        "routing_match": true,
+        "risk_match": true,
+        "required_clauses_present": true,
+        "amount_match": true,
+        "issues": [
+          {
+            "code": "invalid_input",
+            "source": "damage image",
+            "detail": "no attachment supplied",
+            "kind": "image"
+          }
+        ]
+      }
+    ]
+  },
+  "held_out_synthetic": {
+    "cases": 6,
+    "published": 6,
+    "failures": {},
+    "issues_by_kind_and_code": {
+      "image:invalid_input": 3,
+      "pdf:invalid_input": 1,
+      "assessment:needs_human_review": 3,
+      "policy:needs_human_review": 1
+    },
+    "coverage_correct": 6,
+    "routing_correct": 6,
+    "required_clauses_correct": 6,
+    "review_rate": 0.6666666666666666,
+    "routing_precision": {
+      "automatic": 1.0,
+      "human_review": 1.0,
+      "fraud_review": 1.0
+    },
+    "published_citations_passed_rule_validator": 6,
+    "reference_extraction": null,
+    "fraud_review": {
+      "threshold": 0.6,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "tn": 5,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "latency_ms": {
+      "mean": 1.017,
+      "p95_nearest_rank": 1.276
+    },
+    "rows": [
+      {
+        "claim_id": "EVAL-001",
+        "expected_route": "automatic",
+        "decision": "covered",
+        "route": "automatic",
+        "fraud_score": 0,
+        "coverage_match": true,
+        "routing_match": true,
+        "risk_match": true,
+        "required_clauses_present": true,
+        "amount_match": true,
+        "issues": []
+      },
+      {
+        "claim_id": "EVAL-002",
+        "expected_route": "automatic",
+        "decision": "not_covered",
+        "route": "automatic",
+        "fraud_score": 0,
+        "coverage_match": true,
+        "routing_match": true,
+        "risk_match": true,
+        "required_clauses_present": true,
+        "amount_match": true,
+        "issues": [
+          {
+            "code": "invalid_input",
+            "source": "damage image",
+            "detail": "no attachment supplied",
+            "kind": "image"
+          }
+        ]
+      },
+      {
+        "claim_id": "EVAL-003",
+        "expected_route": "human_review",
+        "decision": "undetermined",
+        "route": "human_review",
+        "fraud_score": 0,
+        "coverage_match": true,
+        "routing_match": true,
+        "risk_match": true,
+        "required_clauses_present": true,
+        "amount_match": true,
+        "issues": [
+          {
+            "code": "invalid_input",
+            "source": "missing-estimate.txt",
+            "detail": "attachment is missing or not a file",
+            "kind": "pdf"
+          },
+          {
+            "code": "needs_human_review",
+            "source": "../../data/synthetic-dataset/contracts/auto-policy-synthetic.md",
+            "detail": "damage consistency with the incident is unverified",
+            "kind": ""
+          },
+          {
+            "code": "needs_human_review",
+            "source": "../../data/synthetic-dataset/contracts/auto-policy-synthetic.md",
+            "detail": "incident description or usable repair amount is missing",
+            "kind": ""
+          }
+        ]
+      },
+      {
+        "claim_id": "EVAL-004",
+        "expected_route": "fraud_review",
+        "decision": "undetermined",
+        "route": "fraud_review",
+        "fraud_score": 0.35,
+        "coverage_match": true,
+        "routing_match": true,
+        "risk_match": true,
+        "required_clauses_present": true,
+        "amount_match": true,
+        "issues": [
+          {
+            "code": "invalid_input",
+            "source": "damage image",
+            "detail": "no attachment supplied",
+            "kind": "image"
+          }
+        ]
+      },
+      {
+        "claim_id": "EVAL-005",
+        "expected_route": "human_review",
+        "decision": "undetermined",
+        "route": "human_review",
+        "fraud_score": 0,
+        "coverage_match": true,
+        "routing_match": true,
+        "risk_match": true,
+        "required_clauses_present": true,
+        "amount_match": true,
+        "issues": [
+          {
+            "code": "invalid_input",
+            "source": "damage image",
+            "detail": "no attachment supplied",
+            "kind": "image"
+          },
+          {
+            "code": "needs_human_review",
+            "source": "policies.json",
+            "detail": "policy 'EVAL-UNKNOWN' not found",
+            "kind": "policy"
+          }
+        ]
+      },
+      {
+        "claim_id": "EVAL-006",
+        "expected_route": "human_review",
+        "decision": "undetermined",
+        "route": "human_review",
+        "fraud_score": 0,
+        "coverage_match": true,
+        "routing_match": true,
+        "risk_match": true,
+        "required_clauses_present": true,
+        "amount_match": true,
+        "issues": [
+          {
+            "code": "needs_human_review",
+            "source": "../../data/synthetic-dataset/contracts/auto-policy-synthetic.md",
+            "detail": "damage consistency with the incident is unverified",
+            "kind": ""
+          }
+        ]
+      }
+    ]
+  }
+}

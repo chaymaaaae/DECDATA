@@ -1,0 +1,31 @@
+{
+  "claim_id": "CLM-SYN-001",
+  "decision": "covered",
+  "route": "automatic",
+  "fraud_score": 0,
+  "fraud_signals": [],
+  "fraud_risk": "low",
+  "eligible_amount_eur": 1550.0,
+  "citations": [
+    "ev-contract-c-01",
+    "ev-contract-c-05",
+    "ev-form-incident-type",
+    "ev-form-policy-id",
+    "ev-policy-coverage",
+    "ev-form-incident-date",
+    "ev-policy-effective-dates",
+    "ev-form-incident-description",
+    "ev-pdf-estimate-zones",
+    "ev-policy-deductible",
+    "ev-pdf-estimate-amount"
+  ],
+  "clause_ids": [
+    "C-01",
+    "C-05"
+  ],
+  "confidence": 1.0,
+  "needs_human_review": false,
+  "explanation": "Collision conditions are met: 1850.0 EUR estimate less 300 EUR deductible, with 1550.0 EUR eligible.",
+  "issues": [],
+  "next_steps": []
+}

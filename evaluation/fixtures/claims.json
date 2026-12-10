@@ -1,0 +1,8 @@
+[
+  {"claim_id":"EVAL-001","policy_id":"EVAL-ACTIVE","incident":{"date":"2026-11-16","type":"collision","description":"Left-side impact while leaving a parking space."},"estimated_amount_eur":1800,"attachments":["../../data/sample-claim/damage-left-side.svg","../../data/sample-claim/repair-estimate.txt"]},
+  {"claim_id":"EVAL-002","policy_id":"EVAL-EXPIRED","incident":{"date":"2026-11-16","type":"collision","description":"Left-side impact while leaving a garage."},"estimated_amount_eur":1850,"attachments":["../../data/sample-claim/repair-estimate.txt"]},
+  {"claim_id":"EVAL-003","policy_id":"EVAL-ACTIVE","incident":{"date":"2026-11-16","type":"collision","description":"Left-side impact in a parking lot."},"estimated_amount_eur":1850,"attachments":["missing-estimate.txt","../../data/sample-claim/damage-left-side.svg"]},
+  {"claim_id":"EVAL-004","policy_id":"EVAL-ACTIVE","incident":{"date":"2026-11-16","type":"collision","description":"Lateral impact while backing out."},"estimated_amount_eur":3500,"attachments":["../../data/sample-claim/repair-estimate.txt"]},
+  {"claim_id":"EVAL-005","policy_id":"EVAL-UNKNOWN","incident":{"date":"2026-11-16","type":"collision","description":"Left-side collision in a driveway."},"estimated_amount_eur":1850,"attachments":["../../data/sample-claim/repair-estimate.txt"]},
+  {"claim_id":"EVAL-006","policy_id":"EVAL-ACTIVE","incident":{"date":"2026-11-16","type":"collision","description":"Right-side impact near a curb."},"estimated_amount_eur":1850,"attachments":["../../data/sample-claim/repair-estimate.txt","../../data/sample-claim/damage-left-side.svg"]}
+]

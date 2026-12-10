@@ -25,6 +25,8 @@ de revue). Un devis illisible ou partiel bloque l'acceptation automatique;
 une photo illisible reste visible dans `issues` mais ne bloque pas a elle seule
 une decision etayee par les autres preuves.
 
+Pour les mesures et le deroule de la soutenance, voir [les resultats de phase 6](results/README.md).
+
 La commande produit un EvidenceStore valide avec les observations du formulaire,
 du devis et de l'illustration SVG, les faits de la police et les clauses citees.
 Chaque controle de clause dans `attributes.checks` fournit un statut (`met`,
