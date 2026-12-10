@@ -1,31 +1,40 @@
-# Architecture de reference
+# Architecture de VeriClaim — niveau intermédiaire
 
 ```text
-Dossier entrant
-    |
-    v
-Validation -> Classification -> Orchestrateur deterministe
-                                |        |        |
-                                v        v        v
-                         Image agent  PDF agent  Form/audio agent
-                                \        |        /
-                                 v       v       v
-                              EvidenceStore
-                                  |
-                 +----------------+----------------+
-                 v                                 v
-          Raisonneur contrat                 Agregateur fraude
-                 |                                 |
-                 +----------------+----------------+
-                                  v
-                         Auditeur de coherence
-                                  |
-                         Arbitre aveugle
-                                  |
-                    Decision ou revue humaine
-                                  |
-                         Lettre de sortie
+CLI → validation et normalisation du dossier automobile
+  → extraction : formulaire, devis (TXT/PDF/OCR), photos (YOLO)
+  → contrôle de cohérence et identification des contradictions
+  → recherche des clauses dans le contrat applicable et checks de couverture
+  → score de risque et validation de l'EvidenceStore
+  → arbitrage à partir du registre seul → validation des citations
+  → décision JSON : couvert, non couvert, ou revue humaine / fraude
 ```
+
+## Organisation du code
+
+```text
+src/vericlaim/
+├── cli.py                  # Point d'entrée en ligne de commande
+├── pipeline.py             # Exécute les étapes dans un ordre déterministe
+├── intake.py               # Normalise les dossiers et leurs pièces jointes
+├── evidence.py             # Assemble et valide l'EvidenceStore
+├── extractors/             # Formulaire, devis, OCR et images
+├── contracts/
+│   ├── policy.py           # Recherche de police et règles de couverture
+│   └── retrieval/          # Contrats versionnés, recherche BM25 et accès par ID
+├── risk/
+│   ├── consistency.py      # Compare les observations et relève les contradictions
+│   └── fraud.py            # Calcule et explique le score de tri
+└── arbitration/
+    ├── decision.py         # Applique les règles à partir du registre validé
+    └── citations.py        # Vérifie les preuves citées avant publication
+```
+
+Les jeux synthétiques et les clauses sont dans [`data/`](data/), le schéma du
+registre dans [`contracts/`](contracts/), les tests dans [`tests/`](tests/), et les
+scripts et rapports de mesure dans [`evaluation/`](evaluation/) et
+[`results/`](results/). Les données et checkpoints locaux de vision restent
+dans `data/vehide/` (source) et `data/raw/` (artefacts générés).
 
 ## Regle d'architecture
 

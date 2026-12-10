@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from vericlaim.retrieval.corpus import load_clauses, resolve_contract
-from vericlaim.retrieval.models import ContractRef
-from vericlaim.retrieval.search import ClauseIndex
+from vericlaim.contracts.retrieval.corpus import load_clauses, resolve_contract
+from vericlaim.contracts.retrieval.models import ContractRef
+from vericlaim.contracts.retrieval.search import ClauseIndex
 
 CONTRACTS = Path(__file__).resolve().parents[1] / "data/synthetic-dataset/contracts"
 

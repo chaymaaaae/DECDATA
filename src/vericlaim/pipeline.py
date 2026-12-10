@@ -3,14 +3,14 @@
 from dataclasses import replace
 from pathlib import Path
 
-from . import consistency, fraud
-from .citations import validate_citations
-from .decision import decide
+from .arbitration.citations import validate_citations
+from .arbitration.decision import decide
+from .contracts.policy import assess_policy
 from .evidence import Issue, build_store
 from .extractors import estimate, form
 from .extractors.image import ImageExtractor
 from .intake import load_claim
-from .policy import assess_policy
+from .risk import consistency, fraud
 
 
 def run_extraction(source: Path, claim_id: str | None, *, schema_path: Path,

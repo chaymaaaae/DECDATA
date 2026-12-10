@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from .fraud import REVIEW_THRESHOLD
+from ..risk.fraud import REVIEW_THRESHOLD
 
 
 def decide(store: dict) -> dict:

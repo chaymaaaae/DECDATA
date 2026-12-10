@@ -7,7 +7,7 @@ from datetime import date
 from os.path import relpath
 from pathlib import Path
 
-from .evidence import Issue, item
+from ..evidence import Issue, item
 from .retrieval.corpus import load_clauses, resolve_contract
 from .retrieval.search import ClauseIndex
 

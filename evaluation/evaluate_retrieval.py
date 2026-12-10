@@ -4,9 +4,9 @@ import argparse
 import json
 from pathlib import Path
 
-from vericlaim.retrieval.corpus import load_clauses
-from vericlaim.retrieval.models import ContractRef
-from vericlaim.retrieval.search import ClauseIndex
+from vericlaim.contracts.retrieval.corpus import load_clauses
+from vericlaim.contracts.retrieval.models import ContractRef
+from vericlaim.contracts.retrieval.search import ClauseIndex
 
 CORPUS = Path(__file__).resolve().parents[1] / "data/synthetic-dataset/contracts"
 CONTRACTS = {"synthetic-v1": "auto-policy-synthetic.md", "synthetic-v2": "auto-policy-synthetic-v2.md"}

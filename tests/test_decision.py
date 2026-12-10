@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from vericlaim.citations import validate_citations
-from vericlaim.consistency import audit
+from vericlaim.arbitration.citations import validate_citations
 from vericlaim.extractors.image import ImageExtractor
 from vericlaim.pipeline import run_decision, run_extraction
+from vericlaim.risk.consistency import audit
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data/synthetic-dataset"

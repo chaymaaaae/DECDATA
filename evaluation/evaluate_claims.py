@@ -11,8 +11,8 @@ from time import perf_counter
 from jsonschema.exceptions import ValidationError
 
 from vericlaim.extractors.image import ImageExtractor
-from vericlaim.fraud import REVIEW_THRESHOLD
 from vericlaim.pipeline import run_decision, run_extraction
+from vericlaim.risk.fraud import REVIEW_THRESHOLD
 
 ROOT = Path(__file__).resolve().parents[1]
 DEV = ROOT / "data/synthetic-dataset"
