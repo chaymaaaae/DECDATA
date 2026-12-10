@@ -8,6 +8,7 @@ from PIL import Image
 
 from vericlaim import cli
 from vericlaim.cli import main
+from vericlaim.extractors import ocr
 from vericlaim.extractors.image import ImageExtractor
 from vericlaim.pipeline import run_extraction
 
@@ -133,6 +134,43 @@ def test_changed_estimate_date_triggers_cited_fraud_review(tmp_path, capsys):
     assert (result["decision"], result["route"], result["fraud_score"]) == ("undetermined", "fraud_review", 0.4)
     assert {"ev-form-incident-date", "ev-pdf-estimate-date", "ev-contract-c-04"} <= set(result["citations"])
     assert result["next_steps"]
+
+
+@pytest.mark.parametrize("suffix", ["jpg", "pdf"])
+@pytest.mark.parametrize("confidence", [0.98, 0.60])
+def test_ocr_document_total_controls_coverage(tmp_path, capsys, monkeypatch, suffix, confidence):
+    if suffix == "pdf":
+        pytest.importorskip("pypdfium2")
+    doc = tmp_path / f"scan.{suffix}"
+    Image.new("RGB", (600, 400), "white").save(doc)
+
+    def recognize(image):
+        assert image.width > 0 and image.height > 0
+        return [("Référence : DEV-OCR", 0.99), ("Date du devis : 18/11/2026", 0.99),
+                ("Zone : portière avant gauche", 0.99), ("Total TTC : 1 850,00 EUR", confidence)]
+
+    monkeypatch.setattr(ocr, "_recognize", recognize)
+    args = degraded_claim(tmp_path, FIXTURES / "damage-left-side.svg", doc)
+    source = Path(args[1])
+    claim = json.loads(source.read_text())
+    claim["attachments"][1] = {"type": "document", "path": doc.name}
+    source.write_text(json.dumps(claim))
+    main(args)
+    store = json.loads(capsys.readouterr().out)
+    by_id = {entry["evidence_id"]: entry for entry in store["evidences"]}
+    assert by_id["ev-pdf-estimate-date"]["attributes"]["estimate_date"] == "2026-11-18"
+    assert by_id["ev-pdf-estimate-reference"]["attributes"]["estimate_reference"] == "DEV-OCR"
+    main([*args, "--decision"])
+    result = json.loads(capsys.readouterr().out)
+    if confidence > 0.85:
+        entry = by_id["ev-pdf-estimate-amount"]
+        assert entry["source_ref"] == f"{doc.name}#page=1&ocr_line=4"
+        assert entry["confidence"] == confidence and entry["attributes"]["extraction_method"] == "paddleocr"
+        assert (result["decision"], result["eligible_amount_eur"]) == ("covered", 1550)
+    else:
+        assert "ev-pdf-estimate-amount" not in by_id
+        assert result["route"] == "human_review" and result["fraud_score"] == 0
+        assert any("low-confidence" in issue["detail"] for issue in result["issues"])
 
 
 def degraded_claim(tmp_path, photo, estimate):

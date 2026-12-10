@@ -27,6 +27,27 @@ une decision etayee par les autres preuves.
 
 Pour les mesures et le deroule de la soutenance, voir [les resultats de phase 6](results/README.md).
 
+### Devis scannes et photos de documents (PaddleOCR)
+
+```sh
+python -m pip install -e '.[ocr]'
+vericlaim --source path/to/claim.json
+vericlaim --source path/to/claim.json --decision
+```
+
+Avec Python 3.12, PaddleOCR tourne localement sur CPU et telecharge ses modeles
+au premier usage. Les PDF avec du texte exploitable restent lus par `pypdf`;
+les pages scannees passent par PDFium et PaddleOCR. Dans `attachments`, indiquer
+`{"type": "document", "path": "devis.jpg"}` pour une photo du devis, et garder
+`"type": "image"` pour une photo des dommages (YOLO). Les chemins sont relatifs
+au fichier JSON du sinistre. Les fichiers TXT et PDF existants restent compatibles.
+
+Le parseur recherche des champs libelles : reference, date, zone et total TTC en
+EUR. Les preuves OCR indiquent la page, la ligne et le score de reconnaissance.
+Un champ OCR sous 0,85 est ecarte; un devis illisible, incomplet ou contradictoire
+est soumis a revue quand une decision depend de ce document. Les mises en page
+arbitraires et les tableaux complexes ne sont pas pris en charge par ce parseur.
+
 La commande produit un EvidenceStore valide avec les observations du formulaire,
 du devis et de l'illustration SVG, les faits de la police et les clauses citees.
 Chaque controle de clause dans `attributes.checks` fournit un statut (`met`,

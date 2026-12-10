@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-IMAGE_EXTENSIONS = {".svg", ".jpg", ".jpeg", ".png", ".webp"}
+PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+IMAGE_EXTENSIONS = PHOTO_EXTENSIONS | {".svg"}
 DOCUMENT_EXTENSIONS = {".txt", ".pdf"}
 
 
@@ -86,7 +87,11 @@ def load_claim(source: Path, claim_id: str | None = None) -> Claim:
         path = source.parent / ref
         suffix = path.suffix.lower()
         kind = "image" if suffix in IMAGE_EXTENSIONS else "pdf" if suffix in DOCUMENT_EXTENSIONS else "unsupported"
-        if isinstance(item, dict) and item.get("type") != kind:
-            kind = "unsupported"
+        if isinstance(item, dict):
+            declared_type = item.get("type")
+            if declared_type == "document" and suffix in DOCUMENT_EXTENSIONS | PHOTO_EXTENSIONS:
+                kind = "pdf"  # EvidenceStore's established document source type.
+            elif declared_type != kind:
+                kind = "unsupported"
         attachments.append(Attachment(i, path, ref, kind))
     return Claim(raw["claim_id"], f"{source.name}#{prefix}", fields, tuple(attachments))

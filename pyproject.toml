@@ -11,6 +11,7 @@ dependencies = ["jsonschema>=4.21", "pypdf>=5", "Pillow>=10"]
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 vision = ["ultralytics>=8.3"]
+ocr = ["paddleocr>=3.3,<4", "paddlepaddle>=3.2,<4", "pypdfium2>=4.30,<6"]
 
 [project.scripts]
 vericlaim = "vericlaim.cli:main"
