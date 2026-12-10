@@ -6,6 +6,17 @@ Ce depot est le kit de depart des equipes. Il contient le sujet, le perimetre re
 
 ## Demarrage rapide
 
+### Soumission interactive privacy-first
+
+Le parcours principal est disponible dans l'interface web via `/submit` : l'utilisateur
+saisit les champs essentiels, depose chaque document individuellement par categorie,
+revise les valeurs extraites localement, puis confirme le dossier. Aucun LLM externe,
+aucune API OCR externe et aucun `claim.json` prepare par l'utilisateur ne sont requis.
+
+Le parcours ZIP historique reste disponible via `/upload` et `POST /api/claims` pour
+compatibilite avec les fixtures et les tests existants. Voir [STATUS.md](STATUS.md) pour
+la frontiere de confidentialite et les fonctions encore futures.
+
 ### Extraction et controle du contrat (phases 2 et 3)
 
 Depuis la racine du depot, avec Python 3.12 recommande :

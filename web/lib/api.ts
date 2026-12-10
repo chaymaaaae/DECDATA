@@ -120,6 +120,32 @@ export type ReferenceResponse = {
   metrics: { development?: ClaimMetrics; held_out_synthetic?: ClaimMetrics | null } | null;
 };
 
+export type DraftIssue = { code: string; source: string; detail: string; kind?: string };
+export type DraftEvidence = Evidence;
+export type ClaimDraft = {
+  draft_id: string;
+  status: string;
+  created_at: string;
+  fields: Record<string, string | number>;
+  documents: Array<{
+    document_id: string;
+    category: string;
+    filename: string;
+    evidence_ids: string[];
+    issues: DraftIssue[];
+  }>;
+  evidences: DraftEvidence[];
+  issues: DraftIssue[];
+  contradictions: Array<{ code: string; explanation: string; evidence_ids: string[] }>;
+};
+
+export type ConfirmedDraft = {
+  draft: ClaimDraft;
+  claim: Record<string, unknown>;
+  evidence_store: EvidenceStore;
+  decision: Decision;
+};
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     cache: "no-store",
@@ -163,4 +189,27 @@ export function uploadClaim(file: File, claimId?: string): Promise<ClaimDetail> 
   form.append("archive", file);
   if (claimId && claimId.trim()) form.append("claim_id", claimId.trim());
   return request<ClaimDetail>("/api/claims", { method: "POST", body: form });
+}
+
+export function createDraft(fields: Record<string, unknown>): Promise<ClaimDraft> {
+  return request<ClaimDraft>("/api/drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields) });
+}
+
+export function updateDraft(draftId: string, fields: Record<string, unknown>): Promise<ClaimDraft> {
+  return request<ClaimDraft>(`/api/drafts/${encodeURIComponent(draftId)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields) });
+}
+
+export function uploadDraftDocument(draftId: string, file: File, category: string): Promise<ClaimDraft> {
+  const form = new FormData();
+  form.append("document", file);
+  form.append("category", category);
+  return request<ClaimDraft>(`/api/drafts/${encodeURIComponent(draftId)}/documents`, { method: "POST", body: form });
+}
+
+export function removeDraftDocument(draftId: string, documentId: string): Promise<ClaimDraft> {
+  return request<ClaimDraft>(`/api/drafts/${encodeURIComponent(draftId)}/documents/${encodeURIComponent(documentId)}`, { method: "DELETE" });
+}
+
+export function confirmDraft(draftId: string): Promise<ConfirmedDraft> {
+  return request<ConfirmedDraft>(`/api/drafts/${encodeURIComponent(draftId)}/confirm`, { method: "POST" });
 }

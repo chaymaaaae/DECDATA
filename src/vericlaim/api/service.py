@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from ..extractors.image import ImageExtractor
+from ..drafts import DraftStore
 from ..pipeline import run_decision, run_extraction
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -104,6 +105,7 @@ class ClaimService:
             self.settings.fixtures,
             self.settings.weights if self.settings.weights.is_file() else None,
         )
+        self._drafts = DraftStore(self.settings, self._images)
 
     # -- repository fixtures ------------------------------------------------
 
@@ -180,6 +182,29 @@ class ClaimService:
         expected = json.loads(expected_path.read_text(encoding="utf-8")) if expected_path.is_file() else []
         metrics = json.loads(metrics_path.read_text(encoding="utf-8")) if metrics_path.is_file() else None
         return {"expected": expected, "metrics": metrics}
+
+    # -- privacy-first draft workflow --------------------------------------
+
+    def create_draft(self, fields: dict) -> dict:
+        return self._drafts.create(fields)
+
+    def draft(self, draft_id: str) -> dict:
+        return self._drafts.get(draft_id).snapshot()
+
+    def update_draft(self, draft_id: str, fields: dict) -> dict:
+        return self._drafts.update(draft_id, fields)
+
+    def validate_draft(self, draft_id: str) -> dict:
+        return self._drafts.get(draft_id).snapshot()
+
+    def add_draft_document(self, draft_id: str, filename: str, category: str, payload: bytes) -> dict:
+        return self._drafts.add_document(draft_id, filename, category, payload)
+
+    def remove_draft_document(self, draft_id: str, document_id: str) -> dict:
+        return self._drafts.remove_document(draft_id, document_id)
+
+    def confirm_draft(self, draft_id: str) -> dict:
+        return self._drafts.confirm(draft_id)
 
     # -- upload endpoint ----------------------------------------------------
 

@@ -46,14 +46,15 @@ export default function ClaimsPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Claims overview</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <div className="eyebrow">VeriClaim · AXA Morocco hackathon</div>
+          <h1 className="page-title">Claims, made clearer.</h1>
+          <p className="lede">
             Traceable coverage decisions, fraud-risk scoring, and review routing for synthetic
             automobile claims.
           </p>
         </div>
-        <Link href="/upload/" className="btn-primary">
-          Upload a claim
+        <Link href="/submit/" className="btn-primary">
+          Start a claim
         </Link>
       </div>
 

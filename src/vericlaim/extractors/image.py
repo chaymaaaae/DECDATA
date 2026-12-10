@@ -26,18 +26,20 @@ class ImageExtractor:
     def extract(self, attachment: Attachment) -> tuple[list[dict], list[Issue]]:
         path, ref = attachment.path, attachment.source_ref
         if path.suffix.lower() == ".svg":
-            expected = SVG.get(path.name)
             try:
-                if expected and path.stat().st_size == (self.fixture_dir / path.name).stat().st_size:
-                    if path.read_bytes() == (self.fixture_dir / path.name).read_bytes():
-                        key, zone, line, bbox = expected
-                        attrs = {"image_id": path.name, "zone": zone, "severity": "unknown",
-                                 "observation_method": "synthetic_fixture_annotation"}
-                        if bbox:
-                            attrs["bbox_xyxy"] = bbox
-                        claim = (f"The synthetic illustration marks damage at {zone}." if bbox else
-                                 f"The synthetic illustration depicts no visible damage at {zone}.")
-                        return [item(f"ev-image-{key}", "image", f"{ref}#L{line}", claim, attrs)], []
+                uploaded = path.read_bytes()
+                fixture = next(((name, value) for name, value in SVG.items()
+                                if (self.fixture_dir / name).is_file()
+                                and uploaded == (self.fixture_dir / name).read_bytes()), None)
+                if fixture:
+                    _, (key, zone, line, bbox) = fixture
+                    attrs = {"image_id": path.name, "zone": zone, "severity": "unknown",
+                             "observation_method": "synthetic_fixture_annotation"}
+                    if bbox:
+                        attrs["bbox_xyxy"] = bbox
+                    claim = (f"The synthetic illustration marks damage at {zone}." if bbox else
+                             f"The synthetic illustration depicts no visible damage at {zone}.")
+                    return [item(f"ev-image-{key}", "image", f"{ref}#L{line}", claim, attrs)], []
             except OSError:
                 return [], [Issue("low_quality", ref, "cannot read SVG fixture")]
             return [], [Issue("invalid_input", ref, "only the shipped synthetic SVG fixtures are supported")]

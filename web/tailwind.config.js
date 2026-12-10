@@ -5,12 +5,14 @@ module.exports = {
     extend: {
       colors: {
         brand: {
-          50: "#eef4ff",
-          100: "#dbe6ff",
-          500: "#3b6fd4",
-          600: "#2f5cb8",
-          700: "#274a94",
+          50: "#eef5ff",
+          100: "#d8e8ff",
+          500: "#1769d2",
+          600: "#1459b8",
+          700: "#0d438c",
+          900: "#082b59",
         },
+        axared: "#e30613",
       },
       fontFamily: {
         sans: [

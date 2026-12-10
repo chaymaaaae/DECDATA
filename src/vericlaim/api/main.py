@@ -71,6 +71,67 @@ def get_reference() -> dict:
     return service.reference()
 
 
+@app.post("/api/drafts")
+async def create_draft(payload: dict) -> dict:
+    try:
+        return service.create_draft(payload)
+    except (KeyError, ValueError, OSError) as exc:
+        raise _handle(exc) from exc
+
+
+@app.get("/api/drafts/{draft_id}")
+def get_draft(draft_id: str) -> dict:
+    try:
+        return service.draft(draft_id)
+    except (KeyError, ValueError) as exc:
+        raise _handle(exc) from exc
+
+
+@app.patch("/api/drafts/{draft_id}")
+async def update_draft(draft_id: str, payload: dict) -> dict:
+    try:
+        return service.update_draft(draft_id, payload)
+    except (KeyError, ValueError) as exc:
+        raise _handle(exc) from exc
+
+
+@app.post("/api/drafts/{draft_id}/validate")
+def validate_draft(draft_id: str) -> dict:
+    try:
+        return service.validate_draft(draft_id)
+    except (KeyError, ValueError) as exc:
+        raise _handle(exc) from exc
+
+
+@app.post("/api/drafts/{draft_id}/documents")
+async def upload_draft_document(
+    draft_id: str,
+    document: UploadFile = File(...),
+    category: str = Form(...),
+) -> dict:
+    payload = await document.read(service.settings.max_file_bytes + 1)
+    try:
+        return service.add_draft_document(draft_id, document.filename or "document", category, payload)
+    except (KeyError, ValueError, OSError) as exc:
+        raise _handle(exc) from exc
+
+
+@app.delete("/api/drafts/{draft_id}/documents/{document_id}")
+def remove_draft_document(draft_id: str, document_id: str) -> dict:
+    try:
+        return service.remove_draft_document(draft_id, document_id)
+    except (KeyError, ValueError, OSError) as exc:
+        raise _handle(exc) from exc
+
+
+@app.post("/api/drafts/{draft_id}/confirm")
+def confirm_draft(draft_id: str) -> dict:
+    try:
+        return service.confirm_draft(draft_id)
+    except (KeyError, ValueError, OSError) as exc:
+        raise _handle(exc) from exc
+
+
 @app.post("/api/claims")
 async def upload_claim(archive: UploadFile = File(...), claim_id: str | None = Form(None)) -> dict:
     payload = await archive.read(service.settings.max_archive_bytes + 1)
