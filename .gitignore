@@ -5,9 +5,13 @@ __pycache__/
 .pytest_cache/
 .next/
 node_modules/
+web/out/
 data/raw/
 data/vehide/*
 !data/vehide/README.md
+*.pt
+*.pth
+*.onnx
 .DS_Store
 .venv/
 *.egg-info/
