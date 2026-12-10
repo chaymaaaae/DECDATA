@@ -19,18 +19,22 @@ class Issue:
     detail: str
 
 
-def build_store(claim_id: str, entries: list[dict], issues: list[Issue], schema_path: Path) -> dict:
+def build_store(claim_id: str, entries: list[dict], issues: list[Issue], schema_path: Path,
+                *, fraud: dict | None = None) -> dict:
     ids = [entry["evidence_id"] for entry in entries]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate evidence IDs")
+    findings = fraud.get("findings", []) if fraud else []
     store = {
         "claim_id": claim_id,
         "domain": "auto",
         "evidences": entries,
-        "fraud": {"score": 0.0, "signals": []},  # Placeholder: scoring runs in a later phase.
+        "fraud": fraud if fraud is not None else {"score": 0.0, "signals": []},
         "consistency": {
-            "status": "ambiguous" if issues else "consistent",
-            "issues": [f"{issue.code}: {issue.source}: {issue.detail}" for issue in issues],
+            "status": "inconsistent" if findings else "ambiguous" if issues else "consistent",
+            "issues": [f"{issue.code}: {issue.source}: {issue.detail}" for issue in issues] + [
+                f"{f['code']}: {f['explanation']} ({', '.join(f['evidence_ids'])})" for f in findings
+            ],
         },
     }
     Draft202012Validator(json.loads(schema_path.read_text(encoding="utf-8"))).validate(store)

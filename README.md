@@ -15,6 +15,7 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev]'
 vericlaim --claim-id CLM-SYN-001
+vericlaim --claim-id CLM-SYN-001 --decision
 python -m pytest
 ```
 
@@ -24,7 +25,16 @@ Chaque controle de clause dans `attributes.checks` fournit un statut (`met`,
 `not_met` ou `unknown`) et les identifiants des preuves utilisees. Les regles
 correspondent au contrat synthetique fourni. Utiliser `--extract-only` pour
 executer uniquement les extracteurs. L'observation SVG est une annotation connue,
-pas une prediction. La decision finale et le score de fraude ne sont pas encore calcules.
+pas une prediction.
+
+`--decision` affiche la couverture, le routage, le montant eligible le cas echeant
+et les citations. Pour `CLM-SYN-001`, le resultat attendu est `covered`, avec
+1 550 EUR eligibles. `citations` contient les identifiants `ev-*` du registre et
+`clause_ids` les identifiants des clauses. Le score est un indicateur de tri non
+calibre (seuil initial 0,60); une contradiction materielle relevant de `C-04`
+peut aussi entrainer une revue. Une photo sans detection ne constitue pas une
+preuve d'absence de dommage. La confiance de sortie resume la confiance minimale
+des preuves citees pour une decision automatique, et vaut 0 si la couverture reste indeterminee.
 
 Pour preparer VehiDE et entrainer un detecteur local :
 

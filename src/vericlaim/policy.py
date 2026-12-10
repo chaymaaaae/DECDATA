@@ -29,7 +29,7 @@ def _check(status: str, *facts: dict | None) -> dict:
 
 
 def assess_policy(entries: list[dict], policies_path: Path, contract_path: Path,
-                  *, source_root: Path) -> tuple[list[dict], list[Issue]]:
+                  *, source_root: Path, contradictions: tuple[str, ...] = ()) -> tuple[list[dict], list[Issue]]:
     by_id = {entry["evidence_id"]: entry for entry in entries}
     policy_ref = relpath(policies_path, source_root)
     contract_ref = relpath(contract_path, source_root)
@@ -134,4 +134,6 @@ def assess_policy(entries: list[dict], policies_path: Path, contract_path: Path,
     if not description_fact or not amount:
         add_clause("C-03", {"incident_description_and_repair_evidence": _check("unknown", description_fact, amount)})
         issues.append(Issue("needs_human_review", contract_ref, "incident description or usable repair amount is missing"))
+    if contradictions:
+        add_clause("C-04", {"material_contradiction": _check("met", *(by_id[key] for key in contradictions))})
     return facts, issues

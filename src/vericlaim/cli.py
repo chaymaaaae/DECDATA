@@ -5,7 +5,7 @@ from pathlib import Path
 from jsonschema.exceptions import ValidationError
 
 from .extractors.image import ImageExtractor
-from .pipeline import run_extraction
+from .pipeline import run_decision, run_extraction
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -19,9 +19,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--policies", type=Path, default=Path("data/synthetic-dataset/policies.json"))
     parser.add_argument("--contract", type=Path, default=Path("data/synthetic-dataset/contracts/auto-policy-synthetic.md"))
     parser.add_argument("--extract-only", action="store_true", help="Skip policy and contract checks")
+    parser.add_argument("--decision", action="store_true", help="Print the final decision instead of the EvidenceStore")
     args = parser.parse_args(argv)
     if not 0 < args.threshold <= 1:
         parser.error("--threshold must be greater than zero and at most one")
+    if args.decision and args.extract_only:
+        parser.error("--decision requires policy and contract checks")
     claim_id = args.claim_id
     if claim_id is None and args.source == parser.get_default("source"):
         claim_id = "CLM-SYN-001"
@@ -30,9 +33,10 @@ def main(argv: list[str] | None = None) -> None:
                                images=ImageExtractor(args.fixtures, args.weights, args.threshold),
                                policies_path=None if args.extract_only else args.policies,
                                contract_path=None if args.extract_only else args.contract)
+        output = run_decision(store) if args.decision else store
     except (OSError, ValueError, ValidationError) as exc:
         parser.exit(2, f"Extraction failed: {exc}\n")
-    print(json.dumps(store, ensure_ascii=False, indent=2, allow_nan=False))
+    print(json.dumps(output, ensure_ascii=False, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":

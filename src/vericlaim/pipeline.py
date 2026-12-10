@@ -2,6 +2,9 @@
 
 from pathlib import Path
 
+from . import consistency, fraud
+from .citations import validate_citations
+from .decision import decide
 from .evidence import Issue, build_store
 from .extractors import estimate, form
 from .extractors.image import ImageExtractor
@@ -47,7 +50,18 @@ def run_extraction(source: Path, claim_id: str | None, *, schema_path: Path,
         if not any(attachment.kind == kind for attachment in claim.attachments):
             issues.append(Issue("invalid_input", label, "no attachment supplied"))
     if policies_path is not None and contract_path is not None:
-        facts, policy_issues = assess_policy(entries, policies_path, contract_path, source_root=source.parent)
+        findings = consistency.audit(entries)
+        ids = tuple(dict.fromkeys(key for finding in findings for key in finding.evidence_ids))
+        facts, policy_issues = assess_policy(entries, policies_path, contract_path, source_root=source.parent,
+                                            contradictions=ids)
         entries.extend(facts)
         issues.extend(policy_issues)
+        return build_store(claim.claim_id, entries, issues, schema_path, fraud=fraud.score(findings))
     return build_store(claim.claim_id, entries, issues, schema_path)
+
+
+def run_decision(store: dict) -> dict:
+    """Arbitrate a schema-validated store without opening source files."""
+    result = decide(store)
+    validate_citations(result, store)
+    return result
