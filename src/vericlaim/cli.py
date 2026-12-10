@@ -7,6 +7,8 @@ from jsonschema.exceptions import ValidationError
 from .extractors.image import ImageExtractor
 from .pipeline import run_decision, run_extraction
 
+DEFAULT_WEIGHTS = Path("data/raw/vehide-yolo-full/detector/weights/best.pt")
+
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Extract VeriClaim evidence and check policy clauses")
@@ -14,7 +16,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--claim-id", help="Required for a batch other than the default example")
     parser.add_argument("--schema", type=Path, default=Path("contracts/evidence-store.schema.json"))
     parser.add_argument("--fixtures", type=Path, default=Path("data/sample-claim"))
-    parser.add_argument("--weights", type=Path, help="Local YOLO damage detector weights for real photos")
+    parser.add_argument("--weights", type=Path, default=DEFAULT_WEIGHTS,
+                        help=f"Local YOLO weights for real photos (default: {DEFAULT_WEIGHTS})")
+    parser.add_argument("--imgsz", type=int, default=640, help="YOLO inference image size (default: 640)")
     parser.add_argument("--threshold", type=float, default=0.25)
     parser.add_argument("--policies", type=Path, default=Path("data/synthetic-dataset/policies.json"))
     parser.add_argument("--contract", type=Path, default=Path("data/synthetic-dataset/contracts/auto-policy-synthetic.md"))
@@ -23,6 +27,8 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     if not 0 < args.threshold <= 1:
         parser.error("--threshold must be greater than zero and at most one")
+    if args.imgsz <= 0:
+        parser.error("--imgsz must be positive")
     if args.decision and args.extract_only:
         parser.error("--decision requires policy and contract checks")
     claim_id = args.claim_id
@@ -30,7 +36,7 @@ def main(argv: list[str] | None = None) -> None:
         claim_id = "CLM-SYN-001"
     try:
         store = run_extraction(args.source, claim_id, schema_path=args.schema,
-                               images=ImageExtractor(args.fixtures, args.weights, args.threshold),
+                               images=ImageExtractor(args.fixtures, args.weights, args.threshold, imgsz=args.imgsz),
                                policies_path=None if args.extract_only else args.policies,
                                contract_path=None if args.extract_only else args.contract)
         output = run_decision(store) if args.decision else store

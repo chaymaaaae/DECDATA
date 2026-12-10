@@ -1,0 +1,48 @@
+{
+  "split": "test",
+  "images": {
+    "train": 11521,
+    "val": 100,
+    "test": 2324
+  },
+  "weights_sha256": "51e5df253f1a2e5be396c51c493d6141c55c0d2f30b698842527cc2f9dc3b4c0",
+  "test_filenames_sha256": "3dd0795c999586c86fe793887bee021db62ebe80195cbee81985cd4c30be1657",
+  "device": "mps",
+  "image_size": 640,
+  "precision": 0.5552142390928433,
+  "recall": 0.4308006393406979,
+  "map50": 0.4510432085621544,
+  "map50_95": 0.2828963352311481,
+  "inference_ms_per_image": 1.214320397044694,
+  "examples_at_confidence": 0.25,
+  "examples": {
+    "matched_region": {
+      "image": "01022020_104459image894113.jpg",
+      "class": "rach",
+      "annotated_bbox_xyxy": [
+        839.0,
+        565.0,
+        1164.0,
+        784.0
+      ],
+      "iou": 0.7023,
+      "confidence": 0.4821,
+      "predicted_bbox_xyxy": [
+        913.06,
+        575.1,
+        1158.61,
+        778.66
+      ]
+    },
+    "missed_region": {
+      "image": "01022020_104459image894113.jpg",
+      "class": "rach",
+      "annotated_bbox_xyxy": [
+        59.0,
+        577.0,
+        355.0,
+        742.0
+      ]
+    }
+  }
+}

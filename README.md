@@ -49,7 +49,7 @@ Pour preparer VehiDE et entrainer un detecteur local :
 ```sh
 python -m pip install -e '.[vision]'
 python scripts/train_vision.py --device mps
-vericlaim --source path/to/claim.json --weights data/raw/vehide-yolo/detector/weights/best.pt
+vericlaim --source path/to/claim.json --weights data/raw/vehide-yolo/detector/weights/best.pt --imgsz 416
 ```
 
 Utiliser `--device 0` pour CUDA ou `--device cpu` sans GPU. Ajouter
@@ -57,6 +57,36 @@ Utiliser `--device 0` pour CUDA ou `--device cpu` sans GPU. Ajouter
 nouveau `--output` pour le prochain lancement). Le sous-ensemble de `validation/`
 est reserve au test final; le script preleve l'ensemble de mise au point dans
 `image/`. Le JSON de sinistre doit referencer une vraie photo pour utiliser le modele.
+
+Pour relancer YOLO11n sur VehiDE complet sans ecraser le premier entrainement :
+
+```sh
+python scripts/train_vision.py --full --device mps
+```
+
+`--full` utilise 11 521 images pour l'entrainement, conserve les 100 images de
+validation du premier entrainement et reserve les 2 324 images de `validation/`
+au test. Par defaut : 50 epochs maximum, arret anticipe apres 10 epochs sans
+amelioration, taille 640, lot de 8. Utiliser `--batch 4` si la memoire est
+insuffisante. Les poids sont enregistres dans
+`data/raw/vehide-yolo-full/detector/weights/best.pt`. Depuis la racine du depot,
+le CLI utilise ce checkpoint a 640 par defaut pour les photos reelles ;
+`--weights` et `--imgsz` permettent de choisir un autre modele ou une autre taille.
+Un resultat sans detection reste inconclusif : le registre ne contient aucune
+preuve d'absence de dommage, et la decision repose sur les autres pieces.
+
+```sh
+vericlaim --source path/to/claim.json --decision
+```
+
+Pour evaluer ce checkpoint sans remplacer le rapport de reference :
+
+```sh
+python evaluation/evaluate_vision.py --device mps \
+  --data data/raw/vehide-yolo-full/data.yaml \
+  --weights data/raw/vehide-yolo-full/detector/weights/best.pt \
+  --imgsz 640 --output results/vision-metrics-full.json
+```
 
 1. Lire [BRIEF.md](BRIEF.md), puis choisir un niveau d'ambition.
 2. Prendre connaissance du contrat [contracts/evidence-store.schema.json](contracts/evidence-store.schema.json).

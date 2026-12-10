@@ -1,8 +1,12 @@
 import json
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+from PIL import Image
 
+from vericlaim import cli
 from vericlaim.cli import main
 from vericlaim.extractors.image import ImageExtractor
 from vericlaim.pipeline import run_extraction
@@ -84,6 +88,40 @@ def test_corrupt_photo_does_not_block_supported_coverage(tmp_path, capsys):
     assert (result["decision"], result["route"], result["eligible_amount_eur"]) == ("covered", "automatic", 1550)
     assert result["issues"] == [{"code": "low_quality", "source": "photo.jpg", "detail": "cannot decode photo", "kind": "image"}]
     assert result["next_steps"] == []
+
+
+@pytest.mark.parametrize("has_estimate, outcome, route", [
+    (True, "covered", "automatic"),
+    (False, "undetermined", "human_review"),
+])
+def test_no_detection_is_inconclusive(tmp_path, capsys, monkeypatch, has_estimate, outcome, route):
+    photo = tmp_path / "photo.jpg"
+    Image.new("RGB", (32, 32)).save(photo)
+    # Emulate an empty YOLO result without requiring the optional model or dataset in CI.
+    monkeypatch.chdir(tmp_path)
+    cli.DEFAULT_WEIGHTS.parent.mkdir(parents=True)
+    cli.DEFAULT_WEIGHTS.touch()
+    empty = SimpleNamespace(tolist=lambda: [])
+
+    def predict(image, *, conf, imgsz, verbose):
+        assert imgsz == 640
+        return [SimpleNamespace(boxes=SimpleNamespace(xyxy=empty, conf=empty, cls=empty))]
+
+    def load(weights, *, task):
+        assert Path(weights) == cli.DEFAULT_WEIGHTS and task == "detect"
+        return SimpleNamespace(predict=predict)
+
+    monkeypatch.setitem(sys.modules, "ultralytics", SimpleNamespace(YOLO=load))
+    estimate = FIXTURES / "repair-estimate.txt" if has_estimate else tmp_path / "missing-estimate.txt"
+    args = degraded_claim(tmp_path, photo, estimate)
+    main(args)
+    store = json.loads(capsys.readouterr().out)
+    assert not any(entry["source_type"] == "image" for entry in store["evidences"])
+    main([*args, "--decision"])
+    result = json.loads(capsys.readouterr().out)
+    assert (result["decision"], result["route"], result["fraud_score"]) == (outcome, route, 0)
+    assert any(issue["kind"] == "image" and "damage status remains unknown" in issue["detail"]
+               for issue in result["issues"])
 
 
 def test_changed_estimate_date_triggers_cited_fraud_review(tmp_path, capsys):

@@ -16,10 +16,11 @@ SVG = {
 
 
 class ImageExtractor:
-    def __init__(self, fixture_dir: Path, weights: Path | None = None, threshold: float = 0.25):
+    def __init__(self, fixture_dir: Path, weights: Path | None = None, threshold: float = 0.25, *, imgsz: int = 640):
         self.fixture_dir = fixture_dir
         self.weights = weights
         self.threshold = threshold
+        self.imgsz = imgsz
         self.model = None
 
     def extract(self, attachment: Attachment) -> tuple[list[dict], list[Issue]]:
@@ -55,7 +56,7 @@ class ImageExtractor:
                 from ultralytics import YOLO
 
                 self.model = YOLO(str(self.weights), task="detect")
-            result = self.model.predict(photo, conf=self.threshold, verbose=False)[0]
+            result = self.model.predict(photo, conf=self.threshold, imgsz=self.imgsz, verbose=False)[0]
             boxes = result.boxes
             entries = []
             for i, (bbox, score, label) in enumerate(zip(boxes.xyxy.tolist(), boxes.conf.tolist(), boxes.cls.tolist()), 1):
@@ -64,7 +65,7 @@ class ImageExtractor:
                                     f"The damage detector predicts {category} in the recorded image region.",
                                     {"image_id": path.name, "damage_type": category, "bbox_xyxy": bbox,
                                      "severity": "unknown", "observation_method": "yolo_detection",
-                                     "model_weights": self.weights.name}, confidence=score))
+                                      "model_weights": self.weights.name, "inference_imgsz": self.imgsz}, confidence=score))
             if entries:
                 return entries, []
             return [], [Issue("needs_human_review", ref, "no detections at threshold; damage status remains unknown")]

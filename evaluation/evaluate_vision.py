@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from PIL import Image, ImageOps, UnidentifiedImageError
 from torch import tensor
 from torchvision.ops import box_iou
 from ultralytics import YOLO
@@ -16,9 +17,16 @@ DEFAULT_DATA = ROOT / "data/raw/vehide-yolo"
 
 def examples(model, images, label_dir, device, imgsz, threshold):
     found = {}
-    for result in model.predict([str(path) for path in images], device=device, imgsz=imgsz,
-                                conf=threshold, stream=True, verbose=False):
-        name = Path(result.path).name
+    for path in images:
+        # Only decode the examples we need. A corrupt test image must not stop
+        # this qualitative pass or prevent the aggregate metrics from being saved.
+        try:
+            with Image.open(path) as source:
+                photo = ImageOps.exif_transpose(source).convert("RGB")
+        except (OSError, UnidentifiedImageError):
+            continue
+        result = model.predict(photo, device=device, imgsz=imgsz, conf=threshold, verbose=False)[0]
+        name = path.name
         height, width = result.orig_shape
         targets = []
         for line in (label_dir / f"{Path(name).stem}.txt").read_text().splitlines():
