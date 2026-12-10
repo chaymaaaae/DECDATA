@@ -5,7 +5,8 @@
     "effective_from": "2026-01-01",
     "effective_to": "2026-12-31",
     "coverage": ["collision_damage", "theft", "glass"],
-    "deductible_eur": 300
+    "deductible_eur": 300,
+    "contract": {"version": "synthetic-v1", "file": "auto-policy-synthetic.md"}
   },
   {
     "policy_id": "POL-SYN-AUTO-002",
@@ -13,7 +14,8 @@
     "effective_from": "2026-01-01",
     "effective_to": "2026-12-31",
     "coverage": ["collision_damage", "theft", "glass"],
-    "deductible_eur": 500
+    "deductible_eur": 500,
+    "contract": {"version": "synthetic-v1", "file": "auto-policy-synthetic.md"}
   },
   {
     "policy_id": "POL-SYN-AUTO-003",
@@ -21,7 +23,8 @@
     "effective_from": "2026-06-01",
     "effective_to": "2026-12-31",
     "coverage": ["collision_damage"],
-    "deductible_eur": 750
+    "deductible_eur": 750,
+    "contract": {"version": "synthetic-v1", "file": "auto-policy-synthetic.md"}
   },
   {
     "policy_id": "POL-SYN-AUTO-004",
@@ -29,6 +32,7 @@
     "effective_from": "2026-01-01",
     "effective_to": "2026-12-31",
     "coverage": ["third_party_liability"],
-    "deductible_eur": 0
+    "deductible_eur": 0,
+    "contract": {"version": "synthetic-v1", "file": "auto-policy-synthetic.md"}
   }
 ]

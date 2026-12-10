@@ -21,7 +21,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--imgsz", type=int, default=640, help="YOLO inference image size (default: 640)")
     parser.add_argument("--threshold", type=float, default=0.25)
     parser.add_argument("--policies", type=Path, default=Path("data/synthetic-dataset/policies.json"))
-    parser.add_argument("--contract", type=Path, default=Path("data/synthetic-dataset/contracts/auto-policy-synthetic.md"))
+    parser.add_argument("--contract", type=Path, default=Path("data/synthetic-dataset/contracts/auto-policy-synthetic.md"),
+                        help="Fallback contract for unbound policies; bound versions are resolved beside this file")
     parser.add_argument("--extract-only", action="store_true", help="Skip policy and contract checks")
     parser.add_argument("--decision", action="store_true", help="Print the final decision instead of the EvidenceStore")
     args = parser.parse_args(argv)

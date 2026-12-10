@@ -8,20 +8,18 @@ from os.path import relpath
 from pathlib import Path
 
 from .evidence import Issue, item
+from .retrieval.corpus import load_clauses, resolve_contract
+from .retrieval.search import ClauseIndex
 
-CLAUSE_HEADING = re.compile(r"^## Clause (C-\d+) - [^\n]+$", re.MULTILINE)
-
-
-def _clauses(text: str) -> dict[str, str]:
-    headings = list(CLAUSE_HEADING.finditer(text))
-    clauses = {}
-    for i, heading in enumerate(headings):
-        end = headings[i + 1].start() if i + 1 < len(headings) else len(text)
-        clause_id = heading[1]
-        if clause_id in clauses:
-            raise ValueError(f"duplicate clause {clause_id}")
-        clauses[clause_id] = text[heading.end():end].strip()
-    return clauses
+# The deterministic rules below implement these terms, not arbitrary rewrites
+# that happen to reuse the same clause IDs. Ignore whitespace-only edits.
+RULE_TEXT = {
+    "C-01": "Collision damage is covered when the incident occurs between the policy effective dates and the reported damage is consistent with the declared event.",
+    "C-02": "Mechanical failure without an insured collision is excluded from `collision_damage` coverage.",
+    "C-03": "The claimant must provide a description of the incident and reasonable evidence of the damage. Missing evidence does not prove fraud; it requires human review.",
+    "C-04": "Material contradictions between the declared date, the damage description, the repair estimate and available history require a fraud review. A fraud signal is not, by itself, proof of fraud.",
+    "C-05": "When a covered claim is accepted, the deductible stated in the policy is subtracted from the eligible repair amount.",
+}
 
 
 def _check(status: str, *facts: dict | None) -> dict:
@@ -47,7 +45,7 @@ def assess_policy(entries: list[dict], policies_path: Path, contract_path: Path,
                    if isinstance(row, dict) and row.get("policy_id") == policy_id]
         if len(matches) != 1:
             reason = "not found" if not matches else "not unique"
-            issues.append(Issue("needs_human_review", policy_ref, f"policy {policy_id!r} {reason}", "policy"))
+            return facts, [Issue("needs_human_review", policy_ref, f"policy {policy_id!r} {reason}", "policy")]
         else:
             i, row = matches[0]
             coverage = row.get("coverage")
@@ -73,23 +71,44 @@ def assess_policy(entries: list[dict], policies_path: Path, contract_path: Path,
             if len(facts) != 3:
                 issues.append(Issue("extraction_failed", policy_ref, "policy record has missing or invalid fields", "policy"))
     except (OSError, ValueError) as exc:
-        issues.append(Issue("extraction_failed", policy_ref, f"cannot read policy records: {exc}", "policy"))
+        return facts, [Issue("extraction_failed", policy_ref, f"cannot read policy records: {exc}", "policy")]
 
     by_id.update({entry["evidence_id"]: entry for entry in facts})
     try:
-        clauses = _clauses(contract_path.read_text(encoding="utf-8"))
+        binding = (row["contract"] or {}) if "contract" in row else None
+        contract = resolve_contract(binding, contract_path)
+        contract_ref = relpath(contract.path, source_root)
+        clauses = load_clauses(contract)
     except (OSError, ValueError) as exc:
         return facts, issues + [Issue("extraction_failed", contract_ref, f"cannot read contract clauses: {exc}", "contract")]
 
-    def add_clause(clause_id, checks):
-        if not clauses.get(clause_id):
-            issues.append(Issue("extraction_failed", contract_ref, f"clause {clause_id} missing or empty", "contract"))
-            return
-        facts.append(item(f"ev-contract-{clause_id.lower()}", "contract", f"{contract_ref}#{clause_id}",
-                          clauses[clause_id], {"clause_id": clause_id, "checks": checks}))
-
+    index = ClauseIndex(clauses)
     event = value("ev-form-incident-type", "incident_type")
     description = (value("ev-form-incident-description", "description") or "").casefold()
+    query = f"{(event or '').replace('_', ' ')} {description} coverage exclusion deductible"
+    ranked = {hit.clause.clause_id: (rank, hit.score)
+              for rank, hit in enumerate(index.search(query), 1)}
+    unmodeled = {clause.clause_id for clause in clauses
+                 if " ".join(clause.text.split()) != RULE_TEXT.get(clause.clause_id)}
+    emitted = set()
+
+    def add_clause(clause_id, checks=None):
+        if clause_id in emitted:
+            return
+        clause = index.get(clause_id)
+        if clause is None:
+            issues.append(Issue("extraction_failed", contract_ref, f"clause {clause_id} missing or empty", "contract"))
+            return
+        attrs = {"clause_id": clause_id, "contract_version": clause.contract.version,
+                 "title": clause.title, "rule_supported": clause_id not in unmodeled}
+        if clause_id in ranked:
+            attrs["retrieval_rank"], attrs["retrieval_score"] = ranked[clause_id]
+        if checks is not None and attrs["rule_supported"]:
+            attrs["checks"] = checks
+        facts.append(item(f"ev-contract-{clause_id.lower()}", "contract", f"{contract_ref}#{clause_id}",
+                          clause.text, attrs))
+        emitted.add(clause_id)
+
     event_fact = by_id.get("ev-form-incident-type")
     description_fact = by_id.get("ev-form-incident-description")
     amount = by_id.get("ev-pdf-estimate-amount")
@@ -136,4 +155,26 @@ def assess_policy(entries: list[dict], policies_path: Path, contract_path: Path,
         issues.append(Issue("needs_human_review", contract_ref, "incident description or usable repair amount is missing"))
     if contradictions:
         add_clause("C-04", {"material_contradiction": _check("met", *(by_id[key] for key in contradictions))})
+    if event == "collision":
+        # An exclusion/evidence requirement cannot be assumed absent just because
+        # it did not rank, or because the claim otherwise looks complete.
+        for required in ("C-02", "C-03"):
+            if not index.get(required):
+                add_clause(required)
+    for clause_id in sorted(unmodeled, key=lambda key: (ranked.get(key, (math.inf,))[0], key)):
+        add_clause(clause_id)
+        issues.append(Issue("needs_human_review", contract_ref, f"clause {clause_id} requires interpretation", "contract"))
+    # Expand exact cross-references after rule-backed evidence has been emitted.
+    pending = sorted(emitted)
+    visited = set()
+    while pending:
+        key = pending.pop()
+        if key in visited:
+            continue
+        visited.add(key)
+        clause = index.get(key)
+        if clause:
+            pending.extend(clause.references)
+        if key not in emitted:
+            add_clause(key)
     return facts, issues

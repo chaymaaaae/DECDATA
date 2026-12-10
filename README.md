@@ -48,6 +48,28 @@ Un champ OCR sous 0,85 est ecarte; un devis illisible, incomplet ou contradictoi
 est soumis a revue quand une decision depend de ce document. Les mises en page
 arbitraires et les tableaux complexes ne sont pas pris en charge par ce parseur.
 
+### Recherche dans les contrats
+
+Chaque police peut fixer le contrat applicable dans `policies.json` avec
+`"contract": {"version": "synthetic-v1", "file": "auto-policy-synthetic.md"}`.
+Le fichier est resolu dans le dossier du contrat fourni par `--contract`. Seules
+les anciennes polices sans liaison utilisent directement ce fichier de repli.
+Une version introuvable ne bascule pas vers une autre version.
+
+La recherche BM25 est limitee a ce contrat. Les regles recuperent aussi les
+clauses requises par ID et suivent les renvois : l'absence d'une exclusion dans
+le classement ne suffit pas a l'ecarter. Le registre conserve le texte, la
+version, la reference et, si disponible, le score de recherche (distinct de
+la confiance). Une clause modifiee ou supplementaire non prise en charge
+declenche une revue; les regles ne reinterpretent pas ses termes automatiquement.
+
+```sh
+python evaluation/evaluate_retrieval.py --top-k 3
+```
+
+Cette mesure teste le rappel lexical sur six requetes synthetiques, dont une
+exclusion et un avenant. Elle ne mesure pas la justesse juridique des decisions.
+
 La commande produit un EvidenceStore valide avec les observations du formulaire,
 du devis et de l'illustration SVG, les faits de la police et les clauses citees.
 Chaque controle de clause dans `attributes.checks` fournit un statut (`met`,

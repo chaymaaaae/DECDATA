@@ -41,6 +41,12 @@ def decide(store: dict) -> dict:
                       clause_refs + evidence_refs, risk="high",
                       next_steps=("Verify the conflicting facts against the cited sources before deciding coverage.",))
 
+    if any(issue.get("kind") == "contract" for issue in issues):
+        context = [key for key, entry in entries.items() if entry.get("attributes", {}).get("clause_id")]
+        return result("undetermined", "human_review", "The applicable contract terms could not be fully verified.",
+                      ["ev-form-policy-id", *context],
+                      next_steps=("Verify the applicable version and review any missing or unsupported clauses.",))
+
     exclusion = check(c02, "mechanical_failure_without_collision")
     if not findings and exclusion.get("status") == "met" and "ev-policy-coverage" in entries:
         return result("not_covered", "automatic", "Mechanical failure without an insured collision is excluded.",

@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from vericlaim.extractors.image import ImageExtractor
-from vericlaim.pipeline import run_extraction
+from vericlaim.pipeline import run_decision, run_extraction
 
 ROOT = Path(__file__).resolve().parents[1]
 BATCH = ROOT / "data/synthetic-dataset"
@@ -65,9 +65,37 @@ def test_missing_estimate_retrieves_evidence_requirement():
 
 
 def test_missing_clause_is_reported_without_fabricating_evidence(tmp_path):
-    path = tmp_path / "contract.md"
+    path = tmp_path / CONTRACT.name
     path.write_text(CONTRACT.read_text().split("## Clause C-05")[0])
     store, entries = run("CLM-SYN-001", contract=path)
     assert "ev-contract-c-05" not in entries
     assert "ev-policy-deductible" in entries
     assert any("clause C-05 missing or empty" in issue for issue in store["consistency"]["issues"])
+    assert run_decision(store)["route"] == "human_review"
+
+
+def test_alternate_version_is_cited_instead_of_applying_old_deductible(tmp_path):
+    rows = json.loads(POLICIES.read_text())
+    rows[0]["contract"] = {"version": "synthetic-v2", "file": "auto-policy-synthetic-v2.md"}
+    path = tmp_path / "policies.json"
+    path.write_text(json.dumps(rows))
+    store, entries = run("CLM-SYN-001", policies=path)
+    clause = entries["ev-contract-c-05"]
+    assert clause["attributes"]["contract_version"] == "synthetic-v2"
+    assert clause["source_ref"].endswith("auto-policy-synthetic-v2.md#C-05")
+    assert "additional parking deductible" in clause["claim"]
+    assert "checks" not in clause["attributes"]
+    assert "ev-contract-c-06" in entries
+    result = run_decision(store)
+    assert result["route"] == "human_review" and result["eligible_amount_eur"] is None
+    assert {"C-05", "C-06"} <= set(result["clause_ids"])
+
+
+def test_missing_bound_version_does_not_fall_back(tmp_path):
+    rows = json.loads(POLICIES.read_text())
+    rows[0]["contract"] = {"version": "missing", "file": "missing.md"}
+    path = tmp_path / "policies.json"
+    path.write_text(json.dumps(rows))
+    store, entries = run("CLM-SYN-001", policies=path)
+    assert "ev-policy-deductible" in entries and "ev-contract-c-01" not in entries
+    assert run_decision(store)["route"] == "human_review"
