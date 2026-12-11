@@ -27,7 +27,8 @@ def _check(status: str, *facts: dict | None) -> dict:
 
 
 def assess_policy(entries: list[dict], policies_path: Path, contract_path: Path,
-                  *, source_root: Path, contradictions: tuple[str, ...] = ()) -> tuple[list[dict], list[Issue]]:
+                  *, source_root: Path, contradictions: tuple[str, ...] = (),
+                  policy_override: dict | None = None, policy_sources: dict | None = None) -> tuple[list[dict], list[Issue]]:
     by_id = {entry["evidence_id"]: entry for entry in entries}
     policy_ref = relpath(policies_path, source_root)
     contract_ref = relpath(contract_path, source_root)
@@ -48,9 +49,20 @@ def assess_policy(entries: list[dict], policies_path: Path, contract_path: Path,
             return facts, [Issue("needs_human_review", policy_ref, f"policy {policy_id!r} {reason}", "policy")]
         else:
             i, row = matches[0]
+            if policy_override is not None:
+                # Once a policy document is supplied, its extracted terms are the
+                # decision input. Missing terms stay missing and cause review;
+                # silently filling them from policies.json would hide extraction
+                # failures and make the uploaded evidence non-authoritative.
+                row = {**row, **{key: policy_override.get(key) for key in {
+                    "coverage", "effective_from", "effective_to", "deductible_eur"}}}
+
+            def source_for(field: str, fallback: str) -> str:
+                return (policy_sources or {}).get(field, fallback)
+
             coverage = row.get("coverage")
             if isinstance(coverage, list) and all(isinstance(term, str) for term in coverage):
-                facts.append(item("ev-policy-coverage", "contract", f"{policy_ref}#/{i}/coverage",
+                facts.append(item("ev-policy-coverage", "contract", source_for("coverage", f"{policy_ref}#/{i}/coverage"),
                                   f"Policy {policy_id} lists: {', '.join(coverage) or 'no coverage'}.",
                                   {"policy_id": policy_id, "coverage": coverage}))
             start, end = row.get("effective_from"), row.get("effective_to")
@@ -60,12 +72,12 @@ def assess_policy(entries: list[dict], policies_path: Path, contract_path: Path,
             except (TypeError, ValueError):
                 pass
             else:
-                facts.append(item("ev-policy-effective-dates", "contract", f"{policy_ref}#/{i}",
+                facts.append(item("ev-policy-effective-dates", "contract", source_for("effective_dates", f"{policy_ref}#/{i}"),
                                   f"Policy {policy_id} is effective from {start} to {end}.",
                                   {"policy_id": policy_id, "effective_from": start, "effective_to": end}))
             deductible = row.get("deductible_eur")
             if type(deductible) in (int, float) and math.isfinite(deductible) and deductible >= 0:
-                facts.append(item("ev-policy-deductible", "contract", f"{policy_ref}#/{i}/deductible_eur",
+                facts.append(item("ev-policy-deductible", "contract", source_for("deductible_eur", f"{policy_ref}#/{i}/deductible_eur"),
                                   f"Policy {policy_id} specifies a deductible of {deductible} EUR.",
                                   {"policy_id": policy_id, "deductible_eur": deductible}))
             if len(facts) != 3:

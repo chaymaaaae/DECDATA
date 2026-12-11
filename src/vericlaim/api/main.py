@@ -9,6 +9,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from .service import ROOT, ClaimService, Settings
@@ -66,9 +67,47 @@ def get_decision(claim_id: str) -> dict:
         raise _handle(exc) from exc
 
 
+@app.post("/api/claims/{claim_id}/explain")
+def explain_claim(claim_id: str) -> dict:
+    try:
+        return service.explain_claim(claim_id)
+    except (KeyError, ValueError, OSError) as exc:
+        raise _handle(exc) from exc
+
+
 @app.get("/api/reference")
 def get_reference() -> dict:
     return service.reference()
+
+
+@app.get("/api/review-cases")
+def list_review_cases() -> list[dict]:
+    return service.review_cases()
+
+
+@app.get("/api/review-cases/{case_id}")
+def get_review_case(case_id: str) -> dict:
+    try:
+        return service.review_case(case_id)
+    except (KeyError, ValueError) as exc:
+        raise _handle(exc) from exc
+
+
+@app.post("/api/review-cases/{case_id}/explain")
+def explain_review_case(case_id: str) -> dict:
+    try:
+        return service.explain_review_case(case_id)
+    except (KeyError, ValueError, OSError) as exc:
+        raise _handle(exc) from exc
+
+
+@app.get("/api/review-cases/{case_id}/documents/{document_id}")
+def get_review_document(case_id: str, document_id: str):
+    try:
+        path = service.review_document(case_id, document_id)
+        return FileResponse(path)
+    except (KeyError, ValueError, OSError) as exc:
+        raise _handle(exc) from exc
 
 
 @app.post("/api/drafts")

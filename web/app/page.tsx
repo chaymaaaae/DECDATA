@@ -74,6 +74,24 @@ export default function ClaimsPage() {
             />
           </div>
 
+          <section className="card grid gap-5 p-5 md:grid-cols-[1.1fr_1fr] md:items-center">
+            <div>
+              <p className="eyebrow">Evidence-led workflow</p>
+              <h2 className="mt-2 text-xl font-semibold tracking-tight text-brand-900">Every decision has a trail.</h2>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">
+                VeriClaim turns claim inputs into structured evidence, checks the applicable contract,
+                and routes uncertainty to a human instead of presenting it as certainty.
+              </p>
+            </div>
+            <ol className="grid gap-2 text-sm sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-3">
+              {[
+                ["01", "Intake", "Form and documents"],
+                ["02", "Evidence", "Sources and confidence"],
+                ["03", "Decision", "Coverage or review"],
+              ].map(([number, title, detail]) => <li key={number} className="rounded-xl border border-slate-100 bg-slate-50/80 p-3"><span className="font-mono text-xs text-brand-600">{number}</span><p className="mt-1 font-semibold text-slate-800">{title}</p><p className="mt-0.5 text-xs text-slate-500">{detail}</p></li>)}
+            </ol>
+          </section>
+
           {claims.length === 0 ? (
             <EmptyState
               title="No claims available"

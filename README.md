@@ -9,13 +9,18 @@ Ce depot est le kit de depart des equipes. Il contient le sujet, le perimetre re
 ### Soumission interactive privacy-first
 
 Le parcours principal est disponible dans l'interface web via `/submit` : l'utilisateur
-saisit les champs essentiels, depose chaque document individuellement par categorie,
+depose chaque document individuellement par categorie, le systeme extrait les champs,
 revise les valeurs extraites localement, puis confirme le dossier. Aucun LLM externe,
 aucune API OCR externe et aucun `claim.json` prepare par l'utilisateur ne sont requis.
 
 Le parcours ZIP historique reste disponible via `/upload` et `POST /api/claims` pour
 compatibilite avec les fixtures et les tests existants. Voir [STATUS.md](STATUS.md) pour
 la frontiere de confidentialite et les fonctions encore futures.
+
+La file `/review` conserve les dossiers transmis a un humain avec leurs copies locales.
+Une explication Gemini est facultative : elle s'active uniquement avec `GEMINI_API_KEY` dans
+un `.env` local et recoit le registre structure, la decision et les signaux de revue, pas
+les fichiers PDF ou images bruts. Le parcours principal reste fonctionnel sans cette cle.
 
 ### Extraction et controle du contrat (phases 2 et 3)
 

@@ -104,10 +104,17 @@ def extract(attachment: Attachment, id_suffix: str = "") -> tuple[list[dict], li
         if parsed is None:
             continue
         field, attrs = parsed
-        if from_ocr and not OCR_MIN_CONFIDENCE <= confidence <= 1:
-            uncertain.add(field)
-            continue
         previous = entries.get(field)
+        if from_ocr and not OCR_MIN_CONFIDENCE <= confidence <= 1:
+            # Keep the candidate and its provenance visible, but mark it
+            # uncertain so arbitration cannot use it for an automatic result.
+            if previous is None or confidence > previous["confidence"]:
+                attrs["extraction_method"] = "paddleocr"
+                attrs["uncertain"] = True
+                entries[field] = item(f"ev-pdf-estimate-{field}{id_suffix}", "pdf", f"{ref}#{location}",
+                                      f"The estimate states: {line.strip()}", attrs, confidence=confidence)
+                uncertain.add(field)
+            continue
         if previous and {k: v for k, v in previous["attributes"].items() if k != "extraction_method"} != attrs:
             ambiguous.add(field)
         if not previous or confidence > previous["confidence"]:
@@ -115,6 +122,7 @@ def extract(attachment: Attachment, id_suffix: str = "") -> tuple[list[dict], li
                 attrs["extraction_method"] = "paddleocr"
             entries[field] = item(f"ev-pdf-estimate-{field}{id_suffix}", "pdf", f"{ref}#{location}",
                                   f"The estimate states: {line.strip()}", attrs, confidence=confidence)
+            uncertain.discard(field)
     for field in ambiguous:
         del entries[field]
     missing = {"reference", "date", "zones", "amount"} - entries.keys()

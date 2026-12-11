@@ -3,18 +3,18 @@
 from __future__ import annotations
 
 import json
-import re
 import shutil
 import tempfile
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 import time
 from pathlib import Path
 
 from .evidence import Issue
-from .evidence import item
 from .extractors import estimate
+from .extractors import document
 from .extractors.image import ImageExtractor
 from .intake import Attachment
 from .pipeline import run_decision, run_extraction
@@ -23,45 +23,6 @@ from .risk import consistency
 DOCUMENT_CATEGORIES = {"policy", "repair_estimate", "accident_report", "damage_photo", "supporting_document"}
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".svg"}
 ALLOWED_SUFFIXES = {".txt", ".pdf", *IMAGE_SUFFIXES}
-
-
-def extract_general_document(attachment: Attachment, category: str, suffix: str) -> tuple[list[dict], list[Issue]]:
-    """Extract safe, labelled facts from non-estimate documents without quote-field requirements."""
-    try:
-        if attachment.path.suffix.lower() == ".pdf":
-            from pypdf import PdfReader
-            text = "\n".join(page.extract_text() or "" for page in PdfReader(attachment.path).pages)
-        else:
-            text = attachment.path.read_text(encoding="utf-8")
-    except Exception as exc:
-        return [], [Issue("low_quality", attachment.source_ref, f"cannot read document ({type(exc).__name__})")]
-
-    entries = []
-    patterns = [
-        ("policy_id", r"(?:num[ée]ro de police|policy(?:\s+number|\s+id)?|police)\s*:\s*([A-Z0-9-]+)", "The document states policy {}."),
-        ("incident_date", r"(?:date du sinistre|incident date|date de l'incident)\s*:\s*(\d{4}-\d{2}-\d{2})", "The document states incident date {}."),
-        ("declared_amount_eur", r"(?:montant des r[ée]parations d[ée]clar[ée]|declared amount)\s*:\s*([0-9 .]+)\s*EUR", "The document states a declared amount of {} EUR."),
-    ]
-    for field_name, pattern, claim_template in patterns:
-        match = re.search(pattern, text, re.I)
-        if not match:
-            continue
-        raw = match.group(1).strip()
-        value = float(raw.replace(" ", "").replace(".", "")) if field_name == "declared_amount_eur" and raw.count(".") > 1 else (float(raw.replace(" ", "")) if field_name == "declared_amount_eur" else raw)
-        entries.append(item(f"ev-doc-{category}-{field_name}{suffix}", "pdf", f"{attachment.source_ref}#document", claim_template.format(value), {field_name: value}))
-    type_match = re.search(r"(?:type de sinistre|incident type)\s*:\s*(collision|mechanical failure|panne m[ée]canique)", text, re.I)
-    if type_match:
-        value = "mechanical_failure" if "mécanique" in type_match.group(1).casefold() or "mechanical" in type_match.group(1).casefold() else "collision"
-        entries.append(item(f"ev-doc-{category}-incident-type{suffix}", "pdf", f"{attachment.source_ref}#document", f"The document states incident type {value}.", {"incident_type": value}))
-    location = re.search(r"(?:lieu|location)\s*:\s*(.+)", text, re.I)
-    if location:
-        entries.append(item(f"ev-doc-{category}-location{suffix}", "pdf", f"{attachment.source_ref}#document", f"The document states location {location.group(1).strip()}.", {"location": location.group(1).strip()}))
-    if category == "accident_report":
-        description = re.search(r"Description des faits\s*\n(.+?)(?:\nMontant d[ée]clar[ée]|\Z)", text, re.I | re.S)
-        if description:
-            value = " ".join(description.group(1).split())
-            entries.append(item(f"ev-doc-{category}-description{suffix}", "pdf", f"{attachment.source_ref}#document", f"The report describes: {value}", {"description": value}))
-    return entries, []
 
 
 @dataclass
@@ -105,19 +66,73 @@ class ClaimDraft:
             result.extend(document.entries)
         return result
 
+    @staticmethod
+    def _same_value(left, right) -> bool:
+        if isinstance(left, (int, float)) or isinstance(right, (int, float)):
+            try:
+                return Decimal(str(left)) == Decimal(str(right))
+            except (InvalidOperation, ValueError):
+                pass
+        return str(left).strip().casefold() == str(right).strip().casefold()
+
+    def mismatches(self) -> list[dict]:
+        """Return document/form disagreements without selecting a winner."""
+        form_values = self.fields
+        fields = {"policy_id", "incident_date", "incident_type", "description", "location",
+                  "declared_amount_eur"}
+        result = []
+        seen = set()
+        for document in self.documents:
+            for entry in document.entries:
+                attributes = entry.get("attributes", {})
+                for field_name in fields:
+                    if field_name not in attributes or field_name not in form_values:
+                        continue
+                    form_value = form_values[field_name]
+                    document_value = attributes[field_name]
+                    if form_value in (None, "") or self._same_value(form_value, document_value):
+                        continue
+                    key = (document.document_id, field_name, str(document_value))
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    result.append({
+                        "code": "consistency_mismatch",
+                        "field": field_name,
+                        "form_value": form_value,
+                        "form_source": f"draft:{self.draft_id}#/{field_name}",
+                        "document_value": document_value,
+                        "document_source": entry.get("source_ref", document.filename),
+                        "document_id": document.document_id,
+                        "filename": document.filename,
+                        "category": document.category,
+                    })
+        return result
+
     def snapshot(self) -> dict:
         findings = consistency.audit(self.entries())
+        mismatches = self.mismatches()
         issues = self.issues + [issue for doc in self.documents for issue in doc.issues]
+        mismatch_issues = [Issue(
+            "consistency_mismatch",
+            mismatch["document_source"],
+            f"{mismatch['field']}: form value {mismatch['form_value']!r} differs from "
+            f"document value {mismatch['document_value']!r} ({mismatch['form_source']} vs "
+            f"{mismatch['document_source']})",
+            "consistency",
+        ) for mismatch in mismatches]
+        all_issues = issues + mismatch_issues
         return {
             "draft_id": self.draft_id,
-            "status": "needs_review" if issues or findings else "ready",
+            "status": "needs_review" if all_issues or findings else "ready",
             "created_at": self.created_at,
             "fields": self.fields,
             "documents": [{"document_id": doc.document_id, "category": doc.category,
                             "filename": doc.filename, "evidence_ids": [e["evidence_id"] for e in doc.entries],
                             "issues": [issue.__dict__ for issue in doc.issues]} for doc in self.documents],
             "evidences": self.entries(),
-            "issues": [issue.__dict__ for issue in issues],
+            "issues": [issue.__dict__ for issue in all_issues],
+            "mismatches": mismatches,
             "contradictions": [{"code": finding.code, "explanation": finding.explanation,
                                  "evidence_ids": list(finding.evidence_ids)} for finding in findings],
         }
@@ -142,10 +157,6 @@ class DraftStore:
         self.cleanup_expired()
         fields = dict(fields)
         fields.setdefault("claim_id", f"CLM-{datetime.now(timezone.utc):%Y%m%d}-{uuid.uuid4().hex[:4].upper()}")
-        required = ("incident_date", "incident_type", "description")
-        missing = [key for key in required if not str(fields.get(key, "")).strip()]
-        if missing:
-            raise ValueError("missing required claim fields: " + ", ".join(missing))
         draft_id = uuid.uuid4().hex
         root = Path(tempfile.mkdtemp(prefix=f"vericlaim-draft-{draft_id}-"))
         draft = ClaimDraft(draft_id, root, {key: value for key, value in fields.items() if value not in (None, "")})
@@ -179,15 +190,15 @@ class DraftStore:
         path.write_bytes(payload)
         source_ref = filename
         attachment_kind = "image" if suffix in IMAGE_SUFFIXES else "pdf"
-        attachment = Attachment(len(draft.documents) + 1, path, source_ref, attachment_kind)
+        attachment = Attachment(len(draft.documents) + 1, path, source_ref, attachment_kind, category)
         if category == "damage_photo":
             entries, issues = self.images.extract(attachment)
         elif category == "repair_estimate":
             entries, issues = estimate.extract(attachment, f"-{len(draft.documents) + 1}")
         else:
-            entries, issues = extract_general_document(attachment, category, f"-{len(draft.documents) + 1}")
-        document = DraftDocument(document_id, category, filename, path, entries, issues)
-        draft.documents.append(document)
+            entries, issues = document.extract(attachment, category, f"-{len(draft.documents) + 1}")
+        draft_document = DraftDocument(document_id, category, filename, path, entries, issues)
+        draft.documents.append(draft_document)
         draft_fields = {"policy_id", "incident_date", "incident_type", "description", "location", "declared_amount_eur"}
         for entry in entries:
             for field_name, extracted in entry.get("attributes", {}).items():
@@ -196,9 +207,6 @@ class DraftStore:
                 current = draft.fields.get(field_name)
                 if current in (None, ""):
                     draft.fields[field_name] = extracted
-                elif field_name in {"policy_id", "incident_date", "incident_type", "declared_amount_eur"} and str(current) != str(extracted):
-                    draft.issues.append(Issue("needs_human_review", filename,
-                                              f"document value for {field_name} conflicts with the claim form", category))
         return draft.snapshot()
 
     def remove_document(self, draft_id: str, document_id: str) -> dict:
@@ -219,7 +227,7 @@ class DraftStore:
         attachments = []
         for document in draft.documents:
             kind = "image" if document.category == "damage_photo" else "document"
-            attachments.append({"type": kind, "path": document.path.name})
+            attachments.append({"type": kind, "category": document.category, "path": document.path.name})
         if not attachments:
             raise ValueError("at least one supporting document is required")
         claim = {
@@ -236,7 +244,7 @@ class DraftStore:
         store = run_extraction(claim_path, None, schema_path=self.settings.schema, images=self.images,
                                policies_path=self.settings.policies, contract_path=self.settings.contract)
         decision = run_decision(store)
-        if snapshot["issues"] or snapshot["contradictions"]:
+        if snapshot["issues"] or snapshot["contradictions"] or snapshot["mismatches"]:
             review_reasons = [issue["detail"] for issue in snapshot["issues"]]
             review_reasons.extend(item["explanation"] for item in snapshot["contradictions"])
             decision = {

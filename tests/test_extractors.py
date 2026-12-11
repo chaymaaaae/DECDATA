@@ -5,7 +5,7 @@ from PIL import Image
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
-from vericlaim.extractors import estimate, ocr
+from vericlaim.extractors import document, estimate, ocr
 from vericlaim.extractors.image import ImageExtractor
 from vericlaim.intake import Attachment
 
@@ -80,3 +80,55 @@ def test_corrupt_photo_recorded_as_low_quality(tmp_path):
     entries, issues = ImageExtractor(FIXTURES).extract(Attachment(1, path, path.name, "image"))
     assert not entries
     assert issues[0].code == "low_quality"
+
+
+def test_accident_report_uses_document_fields_instead_of_estimate_fields(tmp_path):
+    path = tmp_path / "accident.txt"
+    path.write_text(
+        "Policy ID: POL-TEST-001\n"
+        "Incident date: 2026-12-05\n"
+        "Incident type: Collision\n"
+        "Location: Test parking\n"
+        "Incident description\nVehicle was hit while parked.\n"
+        "Declared amount: 1850 EUR\n"
+    )
+    attachment = Attachment(1, path, path.name, "pdf", "accident_report")
+
+    entries, issues = document.extract(attachment, "accident_report")
+
+    assert not issues
+    attributes = {key: value for entry in entries for key, value in entry["attributes"].items()
+                  if key != "document_category"}
+    assert attributes == {
+        "policy_id": "POL-TEST-001",
+        "incident_date": "2026-12-05",
+        "incident_type": "collision",
+        "location": "Test parking",
+        "declared_amount_eur": 1850.0,
+        "description": "Vehicle was hit while parked.",
+    }
+
+
+def test_policy_extracts_terms_and_normalizes_coverage(tmp_path):
+    path = tmp_path / "policy.txt"
+    path.write_text(
+        "Policy ID: POL-TEST-001\n"
+        "Effective from: 2026-01-01\n"
+        "Effective to: 2026-12-31\n"
+        "Coverage: Collision damage\n"
+        "Deductible: 300 EUR\n"
+    )
+    attachment = Attachment(1, path, path.name, "pdf", "policy")
+
+    entries, issues = document.extract(attachment, "policy")
+
+    assert not issues
+    by_field = {field: entry["attributes"][field] for entry in entries
+                for field in entry["attributes"] if field != "document_category"}
+    assert by_field == {
+        "policy_id": "POL-TEST-001",
+        "effective_from": "2026-01-01",
+        "effective_to": "2026-12-31",
+        "coverage": ["collision_damage"],
+        "deductible_eur": 300.0,
+    }

@@ -7,6 +7,7 @@ arbitrate it. It never opens the raw attachments on behalf of the arbiter.
 
 import io
 import json
+import os
 import shutil
 import stat
 import tempfile
@@ -17,9 +18,26 @@ from pathlib import Path, PurePosixPath
 
 from ..extractors.image import ImageExtractor
 from ..drafts import DraftStore
+from ..explain import GrokExplainer
 from ..pipeline import run_decision, run_extraction
+from ..review import ReviewCaseStore
 
 ROOT = Path(__file__).resolve().parents[3]
+
+
+def _load_local_env(root: Path) -> None:
+    """Load simple KEY=VALUE settings without placing secrets in source control."""
+    path = root / ".env"
+    if not path.is_file():
+        return
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key, value = key.strip(), value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
 
 ALLOWED_SUFFIXES = {".json", ".txt", ".pdf", ".jpg", ".jpeg", ".png", ".webp", ".svg"}
 MAX_CLAIM_JSON = "claim.json"
@@ -72,7 +90,11 @@ def _describe_attachments(raw: dict, base: Path) -> list[dict]:
         declared = item.get("type") if isinstance(item, dict) else None
         if not isinstance(ref, str) or not ref.strip():
             continue
-        described.append({"path": ref, "type": declared, "exists": (base / ref).is_file()})
+        category = item.get("category") if isinstance(item, dict) else None
+        if category not in {"policy", "repair_estimate", "accident_report", "damage_photo", "supporting_document"}:
+            category = "damage_photo" if declared == "image" else "repair_estimate" if declared == "document" else "supporting_document"
+        described.append({"path": ref, "type": declared, "category": category,
+                          "exists": (base / ref).is_file()})
     return described
 
 
@@ -98,6 +120,7 @@ def _summarize(raw: dict, decision: dict) -> dict:
 class ClaimService:
     def __init__(self, settings: Settings | None = None):
         self.settings = settings or Settings.from_root()
+        _load_local_env(ROOT)
         self._cache: dict[str, tuple[dict, dict]] = {}
         self._cache_lock = threading.Lock()
         self._run_lock = threading.Lock()
@@ -106,6 +129,8 @@ class ClaimService:
             self.settings.weights if self.settings.weights.is_file() else None,
         )
         self._drafts = DraftStore(self.settings, self._images)
+        self._reviews = ReviewCaseStore()
+        self._grok = GrokExplainer()
 
     # -- repository fixtures ------------------------------------------------
 
@@ -175,6 +200,15 @@ class ClaimService:
         self._record(claim_id)
         return self._result(claim_id)[1]
 
+    def explain_claim(self, claim_id: str) -> dict:
+        record = self._record(claim_id)
+        store, decision = self._result(claim_id)
+        return self._grok.explain({
+            "claim": _summarize(record, decision),
+            "evidence_store": store,
+            "decision": decision,
+        })
+
     def reference(self) -> dict:
         root = self.settings.schema.parents[1]
         expected_path = self.settings.source.parent / "expected-results.json"
@@ -204,7 +238,36 @@ class ClaimService:
         return self._drafts.remove_document(draft_id, document_id)
 
     def confirm_draft(self, draft_id: str) -> dict:
-        return self._drafts.confirm(draft_id)
+        draft = self._drafts.get(draft_id)
+        staged = self._reviews.stage_documents(draft.documents)
+        try:
+            result = self._drafts.confirm(draft_id)
+            if result["decision"].get("needs_human_review"):
+                result["review_case_id"] = self._reviews.create(result, staged)
+            else:
+                self._reviews.discard_stage(staged)
+                if self._grok.configured:
+                    result["grok_explanation"] = self._grok.explain(result)
+            return result
+        except Exception:
+            self._reviews.discard_stage(staged)
+            raise
+
+    def review_cases(self) -> list[dict]:
+        return self._reviews.list()
+
+    def review_case(self, case_id: str) -> dict:
+        return self._reviews.payload(case_id, lambda cid, did: f"/api/review-cases/{cid}/documents/{did}")
+
+    def review_document(self, case_id: str, document_id: str) -> Path:
+        return self._reviews.document_path(case_id, document_id)
+
+    def explain_review_case(self, case_id: str) -> dict:
+        case = self._reviews.get(case_id)
+        if case["grok_explanation"] is None:
+            explanation = self._grok.explain(case)
+            self._reviews.set_explanation(case_id, explanation)
+        return self._reviews.payload(case_id, lambda cid, did: f"/api/review-cases/{cid}/documents/{did}")
 
     # -- upload endpoint ----------------------------------------------------
 

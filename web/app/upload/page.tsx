@@ -5,6 +5,7 @@ import { useCallback, useRef, useState, type FormEvent } from "react";
 import { ClaimReport } from "@/components/ClaimReport";
 import { ErrorState } from "@/components/States";
 import { uploadClaim, type ClaimDetail } from "@/lib/api";
+import Link from "next/link";
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -65,10 +66,11 @@ export default function UploadPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Upload a claim</h1>
+        <div className="eyebrow">Compatibility intake</div>
+        <h1 className="page-title">Run a ZIP claim package.</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Submit a claim folder as a ZIP archive. The real extraction, policy, fraud and decision
-          pipeline runs on the server; nothing is mocked.
+          This is the historical package workflow. For the primary privacy-first experience, enter
+          the form and upload documents one at a time on <Link href="/submit/" className="font-semibold text-brand-700 hover:underline">Submit claim</Link>.
         </p>
       </div>
 
@@ -145,7 +147,7 @@ export default function UploadPage() {
           </div>
 
           <aside className="card space-y-3 p-5 text-sm text-slate-600">
-            <p className="text-sm font-semibold text-slate-800">Archive layout</p>
+              <p className="text-sm font-semibold text-slate-800">Archive layout</p>
             <pre className="overflow-x-auto rounded-lg bg-slate-900 p-3 text-[11px] leading-relaxed text-slate-100">
 {`claim.zip
 ├─ claim.json

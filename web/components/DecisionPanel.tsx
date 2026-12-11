@@ -1,4 +1,4 @@
-import type { Decision } from "@/lib/api";
+import type { Decision, IssueDetail } from "@/lib/api";
 import { formatEuro, formatPercent, humanize } from "@/lib/format";
 import { FraudGauge } from "./FraudGauge";
 import { Badge, StatusBadge } from "./StatusBadge";
@@ -7,11 +7,16 @@ export function DecisionPanel({
   decision,
   activeId,
   onCitationClick,
+  displayExplanation,
+  displayIssues,
 }: {
   decision: Decision;
   activeId: string | null;
   onCitationClick: (id: string) => void;
+  displayExplanation?: string;
+  displayIssues?: IssueDetail[];
 }) {
+  const issues = displayIssues ?? decision.issues;
   return (
     <div className="card sticky top-24 space-y-5 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -45,7 +50,7 @@ export function DecisionPanel({
 
       <div>
         <p className="label">Explanation</p>
-        <p className="mt-1 text-sm leading-relaxed text-slate-700">{decision.explanation}</p>
+        <p className="mt-1 text-sm leading-relaxed text-slate-700">{displayExplanation ?? decision.explanation}</p>
       </div>
 
       {decision.fraud_signals.length > 0 ? (
@@ -99,11 +104,11 @@ export function DecisionPanel({
         </div>
       </div>
 
-      {decision.issues.length > 0 ? (
+      {issues.length > 0 ? (
         <div>
           <p className="label">Issues</p>
           <ul className="mt-1 space-y-2">
-            {decision.issues.map((issue, index) => (
+            {issues.map((issue, index) => (
               <li
                 key={`${issue.code}-${index}`}
                 className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs"

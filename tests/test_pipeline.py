@@ -50,6 +50,31 @@ def test_missing_estimate_preserves_form_and_image():
     assert result["consistency"]["issues"] == ["invalid_input: repair estimate: no attachment supplied"]
 
 
+def test_policy_and_accident_categories_do_not_use_estimate_parser(tmp_path):
+    accident = tmp_path / "accident.txt"
+    accident.write_text(
+        "Policy ID: POL-SYN-AUTO-001\n"
+        "Incident date: 2026-11-17\n"
+        "Incident type: Collision\n"
+        "Incident description\nLateral impact while parking.\n"
+        "Declared amount: 1850 EUR\n"
+    )
+    claim = json.loads((BATCH / "claims.json").read_text())[0]
+    claim["attachments"] = [
+        {"type": "image", "category": "damage_photo", "path": "../sample-claim/damage-left-side.svg"},
+        {"type": "document", "category": "repair_estimate", "path": "../sample-claim/repair-estimate.txt"},
+        {"type": "document", "category": "accident_report", "path": accident.name},
+    ]
+    source = tmp_path / "claim.json"
+    source.write_text(json.dumps(claim))
+
+    result = run(source)
+
+    ids = {entry["evidence_id"] for entry in result["evidences"]}
+    assert "ev-doc-accident-report-description-3" in ids
+    assert not any("missing or conflicting fields" in issue for issue in result["consistency"]["issues"])
+
+
 @pytest.mark.parametrize("problem, code", [
     ("removed", "invalid_input"),
     ("unreadable", "low_quality"),
@@ -168,7 +193,7 @@ def test_ocr_document_total_controls_coverage(tmp_path, capsys, monkeypatch, suf
         assert entry["confidence"] == confidence and entry["attributes"]["extraction_method"] == "paddleocr"
         assert (result["decision"], result["eligible_amount_eur"]) == ("covered", 1550)
     else:
-        assert "ev-pdf-estimate-amount" not in by_id
+        assert by_id["ev-pdf-estimate-amount"]["attributes"]["uncertain"] is True
         assert result["route"] == "human_review" and result["fraud_score"] == 0
         assert any("low-confidence" in issue["detail"] for issue in result["issues"])
 

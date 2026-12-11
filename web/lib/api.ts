@@ -58,9 +58,20 @@ export type Decision = {
   next_steps: string[];
 };
 
+export type GrokExplanation = {
+  available: boolean;
+  message?: string;
+  summary?: string;
+  why_review?: string[];
+  reviewer_checklist?: string[];
+  evidence_ids?: string[];
+  model?: string;
+};
+
 export type Attachment = {
   path: string;
   type?: string | null;
+  category?: string | null;
   exists: boolean;
 };
 
@@ -121,6 +132,17 @@ export type ReferenceResponse = {
 };
 
 export type DraftIssue = { code: string; source: string; detail: string; kind?: string };
+export type DraftMismatch = {
+  code: "consistency_mismatch";
+  field: string;
+  form_value: string | number;
+  form_source: string;
+  document_value: string | number;
+  document_source: string;
+  document_id: string;
+  filename: string;
+  category: string;
+};
 export type DraftEvidence = Evidence;
 export type ClaimDraft = {
   draft_id: string;
@@ -136,14 +158,74 @@ export type ClaimDraft = {
   }>;
   evidences: DraftEvidence[];
   issues: DraftIssue[];
+  mismatches: DraftMismatch[];
   contradictions: Array<{ code: string; explanation: string; evidence_ids: string[] }>;
 };
 
 export type ConfirmedDraft = {
   draft: ClaimDraft;
-  claim: Record<string, unknown>;
+  claim: {
+    claim_id: string;
+    policy_id: string;
+    incident: {
+      date: string;
+      type: string;
+      description?: string;
+      location?: string;
+    };
+    estimated_amount_eur?: number;
+    attachments: Array<{ path: string; type: string; category?: string }>;
+  };
   evidence_store: EvidenceStore;
   decision: Decision;
+  review_case_id?: string;
+  grok_explanation?: {
+    available: boolean;
+    summary?: string;
+    why_review?: string[];
+    reviewer_checklist?: string[];
+    message?: string;
+    model?: string;
+  };
+};
+
+export type ReviewCaseSummary = {
+  case_id: string;
+  created_at: string;
+  status: string;
+  claim_id: string;
+  decision: string;
+  route: string;
+  fraud_risk: string;
+  needs_human_review: boolean;
+  document_count: number;
+  grok_available: boolean;
+};
+
+export type ReviewCase = {
+  case_id: string;
+  created_at: string;
+  status: string;
+  claim: ConfirmedDraft["claim"];
+  draft: ClaimDraft;
+  documents: Array<{
+    document_id: string;
+    filename: string;
+    category: string;
+    evidence_ids: string[];
+    url: string;
+  }>;
+  evidence_store: EvidenceStore;
+  decision: Decision;
+  grok_explanation: {
+    available: boolean;
+    message?: string;
+    summary?: string;
+    why_review?: string[];
+    reviewer_checklist?: string[];
+    evidence_ids?: string[];
+    model?: string;
+  } | null;
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -180,6 +262,10 @@ export function getDecision(claimId: string): Promise<Decision> {
   return request<Decision>(`/api/claims/${encodeURIComponent(claimId)}/decision`);
 }
 
+export function explainClaim(claimId: string): Promise<GrokExplanation> {
+  return request<GrokExplanation>(`/api/claims/${encodeURIComponent(claimId)}/explain`, { method: "POST" });
+}
+
 export function getReference(): Promise<ReferenceResponse> {
   return request<ReferenceResponse>("/api/reference");
 }
@@ -212,4 +298,16 @@ export function removeDraftDocument(draftId: string, documentId: string): Promis
 
 export function confirmDraft(draftId: string): Promise<ConfirmedDraft> {
   return request<ConfirmedDraft>(`/api/drafts/${encodeURIComponent(draftId)}/confirm`, { method: "POST" });
+}
+
+export function getReviewCases(): Promise<ReviewCaseSummary[]> {
+  return request<ReviewCaseSummary[]>("/api/review-cases");
+}
+
+export function getReviewCase(caseId: string): Promise<ReviewCase> {
+  return request<ReviewCase>(`/api/review-cases/${encodeURIComponent(caseId)}`);
+}
+
+export function explainReviewCase(caseId: string): Promise<ReviewCase> {
+  return request<ReviewCase>(`/api/review-cases/${encodeURIComponent(caseId)}/explain`, { method: "POST" });
 }

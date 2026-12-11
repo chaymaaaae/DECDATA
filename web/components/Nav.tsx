@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/", label: "Claims" },
   { href: "/submit/", label: "Submit claim" },
+  { href: "/review/", label: "Review queue" },
   { href: "/upload/", label: "Legacy ZIP" },
   { href: "/clauses/", label: "Clauses" },
   { href: "/metrics/", label: "Metrics" },
@@ -28,7 +29,7 @@ export function Nav() {
           </span>
         </Link>
 
-        <nav className="flex items-center gap-1">
+        <nav className="flex max-w-[calc(100vw-9rem)] items-center gap-1 overflow-x-auto sm:max-w-none">
           {LINKS.map((link) => {
             const active =
               link.href === "/"

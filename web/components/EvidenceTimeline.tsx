@@ -12,7 +12,16 @@ const SOURCE_TONE: Record<string, "brand" | "amber" | "emerald" | "slate" | "ros
   audio: "rose",
 };
 
-const IGNORED = new Set(["clause_id", "title", "contract_version", "rule_supported", "checks"]);
+const IGNORED = new Set([
+  "clause_id",
+  "title",
+  "contract_version",
+  "rule_supported",
+  "checks",
+  "document_category",
+  "extraction_method",
+  "uncertain",
+]);
 
 function renderValue(value: unknown): string | null {
   if (value === null || value === undefined || value === "") return null;
@@ -109,12 +118,21 @@ export function EvidenceTimeline({
                     >
                       {evidence.evidence_id}
                     </button>
-                    <span className="chip border-slate-200 bg-slate-50 text-slate-600">
-                      {formatPercent(evidence.confidence)}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {evidence.attributes?.uncertain ? <Badge tone="amber">uncertain</Badge> : null}
+                      <span className="chip border-slate-200 bg-slate-50 text-slate-600">
+                        {formatPercent(evidence.confidence)}
+                      </span>
+                    </div>
                   </div>
 
                   <p className="mt-2 text-sm text-slate-800">{evidence.claim}</p>
+
+                  {evidence.attributes?.extraction_method ? (
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Method: {humanize(String(evidence.attributes.extraction_method))}
+                    </p>
+                  ) : null}
 
                   {evidence.source_ref ? (
                     <p className="mt-1 break-all font-mono text-[11px] text-slate-400">

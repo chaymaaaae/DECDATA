@@ -99,3 +99,46 @@ def test_missing_bound_version_does_not_fall_back(tmp_path):
     store, entries = run("CLM-SYN-001", policies=path)
     assert "ev-policy-deductible" in entries and "ev-contract-c-01" not in entries
     assert run_decision(store)["route"] == "human_review"
+
+
+def test_uploaded_policy_terms_are_used_as_authoritative_evidence(tmp_path):
+    policy = tmp_path / "uploaded-policy.txt"
+    policy.write_text(
+        "Policy ID: POL-SYN-AUTO-001\n"
+        "Effective from: 2026-01-01\n"
+        "Effective to: 2026-12-31\n"
+        "Coverage: Collision damage\n"
+        "Deductible: 999 EUR\n"
+    )
+    claim = json.loads((BATCH / "claims.json").read_text())[0]
+    claim["attachments"] = [
+        {"type": "image", "category": "damage_photo", "path": str(FIXTURES / "damage-left-side.svg")},
+        {"type": "document", "category": "repair_estimate", "path": str(FIXTURES / "repair-estimate.txt")},
+        {"type": "document", "category": "policy", "path": policy.name},
+    ]
+    source = tmp_path / "claim.json"
+    source.write_text(json.dumps(claim))
+
+    store, entries = run("CLM-SYN-001", source=source)
+
+    assert not store["consistency"]["issues"]
+    assert entries["ev-policy-deductible"]["attributes"]["deductible_eur"] == 999.0
+    assert entries["ev-policy-deductible"]["source_ref"].startswith("uploaded-policy.txt#")
+
+
+def test_unreadable_uploaded_policy_does_not_fall_back_to_repository_terms(tmp_path):
+    policy = tmp_path / "uploaded-policy.txt"
+    policy.write_text("not a recognizable policy document")
+    claim = json.loads((BATCH / "claims.json").read_text())[0]
+    claim["attachments"] = [
+        {"type": "image", "category": "damage_photo", "path": str(FIXTURES / "damage-left-side.svg")},
+        {"type": "document", "category": "repair_estimate", "path": str(FIXTURES / "repair-estimate.txt")},
+        {"type": "document", "category": "policy", "path": policy.name},
+    ]
+    source = tmp_path / "claim.json"
+    source.write_text(json.dumps(claim))
+
+    store, entries = run("CLM-SYN-001", source=source)
+
+    assert not any(key.startswith("ev-policy-") for key in entries)
+    assert any("policy record has missing or invalid fields" in issue for issue in store["consistency"]["issues"])

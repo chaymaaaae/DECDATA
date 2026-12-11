@@ -17,6 +17,7 @@ class Attachment:
     path: Path
     source_ref: str
     kind: str
+    category: str = ""
 
 
 @dataclass(frozen=True)
@@ -87,11 +88,16 @@ def load_claim(source: Path, claim_id: str | None = None) -> Claim:
         path = source.parent / ref
         suffix = path.suffix.lower()
         kind = "image" if suffix in IMAGE_EXTENSIONS else "pdf" if suffix in DOCUMENT_EXTENSIONS else "unsupported"
+        category = ""
         if isinstance(item, dict):
             declared_type = item.get("type")
+            if item.get("category") in {"policy", "repair_estimate", "accident_report", "damage_photo", "supporting_document"}:
+                category = item["category"]
             if declared_type == "document" and suffix in DOCUMENT_EXTENSIONS | PHOTO_EXTENSIONS:
                 kind = "pdf"  # EvidenceStore's established document source type.
             elif declared_type != kind:
                 kind = "unsupported"
-        attachments.append(Attachment(i, path, ref, kind))
+        if not category:
+            category = "damage_photo" if kind == "image" else "repair_estimate" if kind == "pdf" else "supporting_document"
+        attachments.append(Attachment(i, path, ref, kind, category))
     return Claim(raw["claim_id"], f"{source.name}#{prefix}", fields, tuple(attachments))
